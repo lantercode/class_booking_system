@@ -31,9 +31,11 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import DeclarativeBase
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
 
 
 class ToolExecutionStatus(StrEnum):
@@ -97,7 +99,7 @@ async def start_execution(
     )
     db.add(record)
     await db.flush()
-    return record.id
+    return record.id  # type: ignore[return-value]
 
 
 async def finish_execution(
