@@ -253,6 +253,7 @@ class BookingService:
             )
             if replay is not None:
                 return replay
+    
         conflict = await self.repo.find_overlapping_active_booking(
             db,
             student_id=student_id,

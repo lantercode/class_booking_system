@@ -33,6 +33,18 @@ class TenantSettingsUpdate(BaseModel):
         le=90,
         description="预约可提前的最大天数（1-90）",
     )
+    regular_min_students: int = Field(
+        default=4,
+        ge=1,
+        le=99,
+        description="常规课最低成课人数，低于该值自动取消（1-99）",
+    )
+    regular_cancel_minutes: int = Field(
+        default=90,
+        ge=1,
+        le=480,
+        description="常规课开课前多少分钟检查人数并自动取消（1-480）",
+    )
 
 
 class TenantSettingsResponse(BaseModel):
@@ -40,6 +52,8 @@ class TenantSettingsResponse(BaseModel):
 
     booking_cancel_minutes: int = Field(..., description="预约取消时间窗口（分钟）")
     booking_advance_days: int = Field(..., description="预约提前天数")
+    regular_min_students: int = Field(..., description="常规课最低成课人数")
+    regular_cancel_minutes: int = Field(..., description="常规课开课前自动取消分钟数")
 
 
 # ============================================================

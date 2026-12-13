@@ -204,6 +204,11 @@ class BookingRepository(TenantAwareRepository[Booking]):
 
         限制：双键形式为 (int4, int4)，ID 需在 int4 范围内（当前量级远低于 2^31）。
         """
+        # 解释这里直接操作数据库的代码-pg_advisory_xact_lock 是什么意思，在哪里可以看到吗？
+        # 解释：直接操作数据库的代码，用于获取事务级 advisory lock。
+        # 解释：pg_advisory_xact_lock 是 PostgreSQL 提供的事务级 advisory lock 函数，
+        # 用于在事务中对指定的键值对进行加锁，确保并发操作时的独占性。
+
         await db.execute(
             text(
                 "SELECT pg_advisory_xact_lock("

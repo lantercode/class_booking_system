@@ -9,15 +9,21 @@ export interface TenantSettings {
   booking_cancel_minutes: number
   /** 预约可提前的最大天数（1-90） */
   booking_advance_days: number
+  /** 常规课最低成课人数（1-99） */
+  regular_min_students: number
+  /** 常规课开课前多少分钟检查人数并自动取消（1-480） */
+  regular_cancel_minutes: number
 }
 
 /**
  * 更新租户配置入参。
- * 两个字段均为可选：仅传递需要修改的键，后端使用 exclude_unset 做浅合并。
+ * 字段均为可选：仅传递需要修改的键，后端使用 exclude_unset 做浅合并。
  */
 export interface TenantSettingsUpdate {
   booking_cancel_minutes?: number
   booking_advance_days?: number
+  regular_min_students?: number
+  regular_cancel_minutes?: number
 }
 
 // ============================================================

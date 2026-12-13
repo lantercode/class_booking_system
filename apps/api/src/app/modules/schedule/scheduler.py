@@ -10,7 +10,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
@@ -130,8 +130,10 @@ async def auto_cancel_underbooked_schedules():
 
     执行逻辑:
     1. 遍历所有 ACTIVE 租户，逐租户设置 ContextVar
-    2. 找到 start_at - cancel_before_minutes < now 且 status=NORMAL 的排期
-    3. 关联 course_types 表，筛选 min_students 不为 NULL 的类型
+    2. 常规课（course_types.code = "regular"）使用全局配置
+       REGULAR_CLASS_MIN_STUDENTS / REGULAR_CLASS_CANCEL_BEFORE_MINUTES，
+       课程类型若单独配置了值则以类型配置为准
+    3. 找到 start_at - cancel_before_minutes < now 且 status=NORMAL 的排期
     4. 检查 booked_count < min_students
     5. 取消排期（自动处理学员预约和课时退还）
     6. 记录取消原因："预约人数不足（X/Y），系统自动取消"
@@ -148,22 +150,42 @@ async def auto_cancel_underbooked_schedules():
     for tenant in tenants:
         tenant_id = tenant.id
         set_tenant_id(tenant_id)
+        # 常规课阈值按租户配置（机构设置 → 预约配置），环境变量仅作兜底默认
+        tenant_settings = tenant.settings or {}
+        default_min = int(
+            tenant_settings.get(
+                "regular_min_students",
+                getattr(settings, "REGULAR_CLASS_MIN_STUDENTS", 4),
+            )
+        )
+        default_cancel = int(
+            tenant_settings.get(
+                "regular_cancel_minutes",
+                getattr(settings, "REGULAR_CLASS_CANCEL_BEFORE_MINUTES", 90),
+            )
+        )
         try:
             async with SessionLocal() as db:
                 now = datetime.now(UTC)
 
+                # 生效阈值：课程类型显式配置优先，否则用全局常规课配置
+                min_students_expr = func.coalesce(CourseType.min_students, default_min)
+                cancel_minutes_expr = func.coalesce(
+                    CourseType.cancel_before_minutes, default_cancel
+                )
+
                 # 查询需要检查的排期：
                 # - 状态为 NORMAL
-                # - 关联的课程类型设置了 min_students 和 cancel_before_minutes
-                # - 当前时间已经到达或超过取消截止时间（start_at - cancel_before_minutes）
+                # - 常规课，或课程类型显式启用（min_students/cancel 均非空）
+                # - 当前时间已经到达或超过取消截止时间（start_at - cancel_before）
                 # - 实际预约人数 < 最低人数
                 query = (
                     select(
                         CourseSchedule.id,
                         CourseSchedule.booked_count,
                         CourseSchedule.start_at,
-                        CourseType.min_students,
-                        CourseType.cancel_before_minutes,
+                        min_students_expr.label("min_students"),
+                        cancel_minutes_expr.label("cancel_before_minutes"),
                         CourseType.name.label("type_name"),
                         Course.name.label("course_name"),
                     )
@@ -171,11 +193,19 @@ async def auto_cancel_underbooked_schedules():
                     .join(CourseType, Course.course_type_code == CourseType.code)
                     .where(
                         CourseSchedule.status == ScheduleStatus.NORMAL.value,
-                        CourseType.min_students.isnot(None),
-                        CourseType.cancel_before_minutes.isnot(None),
-                        CourseSchedule.start_at - timedelta(minutes=CourseType.cancel_before_minutes)
+                        or_(
+                            CourseType.code == "regular",
+                            and_(
+                                CourseType.min_students.isnot(None),
+                                CourseType.cancel_before_minutes.isnot(None),
+                            ),
+                        ),
+                        # 注意：不能用 timedelta(minutes=列)，那会在 Python 侧抛 TypeError；
+                        # 用 PostgreSQL make_interval(years,months,weeks,days,hours,mins) 做 SQL 时间运算。
+                        CourseSchedule.start_at
+                        - func.make_interval(0, 0, 0, 0, 0, cancel_minutes_expr)
                         <= now,
-                        CourseSchedule.booked_count < CourseType.min_students,
+                        CourseSchedule.booked_count < min_students_expr,
                     )
                 )
 

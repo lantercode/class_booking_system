@@ -91,6 +91,41 @@
             </el-form-item>
           </el-form>
         </el-card>
+
+        <!-- 常规课成课规则 -->
+        <el-card
+          v-loading="loading"
+          shadow="never"
+          class="section-card"
+          element-loading-text="加载中..."
+        >
+          <template #header>
+            <span class="section-title">常规课成课规则</span>
+          </template>
+          <el-form :model="settingsForm" label-width="120px" label-position="left">
+            <el-form-item label="最低成课人数">
+              <el-input-number v-model="settingsForm.regular_min_students" :min="1" :max="99" />
+              <span class="field-hint inline-hint">
+                开课前预约人数低于该值时自动取消（1-99）
+              </span>
+            </el-form-item>
+            <el-form-item label="自动取消时间">
+              <el-input-number
+                v-model="settingsForm.regular_cancel_minutes"
+                :min="1"
+                :max="480"
+              />
+              <span class="field-hint inline-hint">
+                开课前多少分钟检查人数并自动取消（1-480）
+              </span>
+            </el-form-item>
+            <el-form-item>
+              <el-button type="primary" :loading="settingsSaving" @click="saveSettings">
+                保存设置
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
       </template>
     </div>
   </div>
@@ -127,15 +162,22 @@ const infoForm = reactive({
   contact_email: '',
 })
 
-// 预约配置表单
+// 预约配置 / 常规课成课规则表单
 const settingsForm = reactive({
   booking_advance_days: 1,
   booking_cancel_minutes: 90,
+  regular_min_students: 4,
+  regular_cancel_minutes: 90,
 })
 
 // 初始快照（用于 dirty 检测，实现 exclude_unset 语义：只提交变更字段）
 let infoSnapshot: Omit<TenantInfo, 'id'> | null = null
-let settingsSnapshot: { booking_advance_days: number; booking_cancel_minutes: number } | null = null
+let settingsSnapshot: {
+  booking_advance_days: number
+  booking_cancel_minutes: number
+  regular_min_students: number
+  regular_cancel_minutes: number
+} | null = null
 
 const infoRules: FormRules = {
   name: [{ required: true, message: '请输入机构名称', trigger: 'blur' }],
@@ -155,6 +197,8 @@ async function loadAll() {
     // settings
     settingsForm.booking_advance_days = settingsRes.data.booking_advance_days
     settingsForm.booking_cancel_minutes = settingsRes.data.booking_cancel_minutes
+    settingsForm.regular_min_students = settingsRes.data.regular_min_students
+    settingsForm.regular_cancel_minutes = settingsRes.data.regular_cancel_minutes
     settingsSnapshot = { ...settingsForm }
 
     // info
@@ -191,6 +235,12 @@ async function saveSettings() {
   if (settingsForm.booking_cancel_minutes !== settingsSnapshot.booking_cancel_minutes) {
     payload.booking_cancel_minutes = settingsForm.booking_cancel_minutes
   }
+  if (settingsForm.regular_min_students !== settingsSnapshot.regular_min_students) {
+    payload.regular_min_students = settingsForm.regular_min_students
+  }
+  if (settingsForm.regular_cancel_minutes !== settingsSnapshot.regular_cancel_minutes) {
+    payload.regular_cancel_minutes = settingsForm.regular_cancel_minutes
+  }
 
   if (Object.keys(payload).length === 0) {
     ElMessage.info('没有需要保存的更改')
@@ -202,8 +252,10 @@ async function saveSettings() {
     const res = await tenantApi.updateSettings(payload)
     settingsForm.booking_advance_days = res.data.booking_advance_days
     settingsForm.booking_cancel_minutes = res.data.booking_cancel_minutes
+    settingsForm.regular_min_students = res.data.regular_min_students
+    settingsForm.regular_cancel_minutes = res.data.regular_cancel_minutes
     settingsSnapshot = { ...settingsForm }
-    ElMessage.success('预约配置已保存')
+    ElMessage.success('设置已保存')
   } catch (e: any) {
     ElMessage.error(e?.response?.data?.msg || '保存预约配置失败')
   } finally {

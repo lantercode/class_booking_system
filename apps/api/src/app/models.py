@@ -5,6 +5,9 @@ Alembic 需要导入此文件以检测所有模型。
 新增模型时，只需在此处添加导入即可。
 """
 
+# AI Tool 执行审计（依赖 tenants 表先注册）
+from app.ai.harness.models import ToolExecution  # noqa: F401
+
 # 核心模型
 # 角色权限模型（在 auth 模块中）
 from app.modules.auth.models import Permission, Role, RolePermission, UserRole, WechatAccount
@@ -70,4 +73,6 @@ __all__ = [
     "JobQueue",
     # 首页配置
     "HomeConfig",
+    # AI 审计
+    "ToolExecution",
 ]

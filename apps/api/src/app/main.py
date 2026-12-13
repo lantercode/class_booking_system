@@ -30,13 +30,14 @@ from app.middleware.rate_limiter import RateLimiterMiddleware
 from app.middleware.tenant_middleware import TenantASGIMiddleware
 from app.modules.admin.router import router as admin_router  # ⭐ 新增：管理后台路由
 from app.modules.ai.router import router as ai_router  # 🤖 新增：AI 智能助手路由
+from app.modules.asr.router import router as asr_router  # 语音识别路由
 from app.modules.auth.router import router as auth_router
 from app.modules.booking.router import router as booking_router  # ⭐ 新增：预约路由
 from app.modules.booking.scheduler import cleanup_expired_idempotency_keys
 from app.modules.classroom.router import router as classroom_router  # ⭐ 新增：教室路由
 from app.modules.common.reconcile import reconcile_derived_status
 from app.modules.common.router import router as common_router
-from app.modules.course.router import router as course_router  # ⭐ 新增：课程路由（T05 占位）
+from app.modules.course.router import router as course_router
 from app.modules.home_config.router import router as home_config_router  # ⭐ 首页配置路由（F7.0.4）
 from app.modules.membership.router import router as membership_router  # 会员卡路由
 from app.modules.membership.scheduler import (
@@ -346,7 +347,7 @@ app.include_router(auth_router, prefix=API_V1_PREFIX)
 app.include_router(admin_router, prefix=API_V1_PREFIX)  # ⭐ 管理后台路由（含 RBAC 权限控制）
 app.include_router(user_router, prefix=API_V1_PREFIX)  # ⭐ 用户管理路由
 app.include_router(role_router, prefix=API_V1_PREFIX)  # ⭐ 角色权限路由
-app.include_router(course_router, prefix=API_V1_PREFIX)  # ⭐ 课程路由（T05 占位）
+app.include_router(course_router, prefix=API_V1_PREFIX)  # ⭐ 课程路由
 app.include_router(classroom_router, prefix=API_V1_PREFIX)  # ⭐ 教室路由
 app.include_router(schedule_router, prefix=API_V1_PREFIX)  # ⭐ 排期路由
 app.include_router(booking_router, prefix=API_V1_PREFIX)  # ⭐ 预约路由
@@ -358,6 +359,7 @@ app.include_router(home_config_router, prefix=API_V1_PREFIX)  # ⭐ 首页配置
 app.include_router(notification_router, prefix=API_V1_PREFIX)  # ⭐ 站内消息路由
 app.include_router(notify_router, prefix=API_V1_PREFIX)  # ⭐ 实时推送（SSE / WebSocket）
 app.include_router(ai_router)  # AI 智能助手路由（已在 router.py 中定义前缀 /api/v1/ai）
+app.include_router(asr_router, prefix=API_V1_PREFIX)  # 语音识别路由
 
 # ⭐ 挂载静态文件服务（本地存储降级方案）；生产模式强制 STORAGE_BACKEND=oss 不走这里
 if settings.STORAGE_BACKEND == "local":

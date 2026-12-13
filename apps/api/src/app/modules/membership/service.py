@@ -793,6 +793,8 @@ class MembershipCardService:
                 raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
         elif card.card_type == CardType.PERIOD.value:
             # ACTIVE：已激活；PENDING 且 valid_from IS NULL：D9 可预约
+            # 为什么valid_from IS NULL 他就是可预约的
+            # 因为D9会员卡，valid_from是可选的，如果valid_from是None，那么就默认是已激活状态。
             if card.status != CardStatus.ACTIVE.value and not self.is_period_pending_bookable(card):
                 raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
         else:

@@ -679,10 +679,12 @@ class ScheduleService:
             teacher_id=teacher_id,
             classroom_id=classroom_id,
             status=status,
+            display_status=display_status,
             start_from=start_from,
             start_to=start_to,
             page=page,
             page_size=page_size,
+            grace_minutes=get_settings().AUTO_FINISH_GRACE_MINUTES,
         )
 
         # 获取课程、教师和教室信息
@@ -705,13 +707,6 @@ class ScheduleService:
             )
             for s in items
         ]
-
-        # 根据 display_status 过滤（display_status 是计算字段，不在 DB 中）
-        if display_status is not None:
-            response_items = [
-                item for item in response_items if item.display_status == display_status
-            ]
-            total = len(response_items)
 
         return ScheduleListResponse(
             total=total,

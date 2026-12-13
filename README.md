@@ -1,4 +1,4 @@
-# 舞蹈预约系统（dance-saas / class_booking_system）
+# 舞蹈预约系统（dance-saas / class\_booking\_system）
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen)](https://github.com/lantercode/class_booking_system/actions)
 [![Python](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
@@ -9,11 +9,10 @@
 
 ## 快速访问
 
-| 端 | 地址 |
-|---|---|
-| 管理后台 | https://admin.seplume.com |
-| API 文档 | https://admin.seplume.com/api/docs |
-| 体验账号 | 手机号 `13800000001`，密码 `password123`（学员 / 教师 / 管理员） |
+| 端    | 地址                                             |
+| ---- | ---------------------------------------------- |
+| 管理后台 | <https://admin.seplume.com>                    |
+| 体验账号 | 手机号 13800000001，密码 Test\@123456（学员 / 教师 / 管理员） |
 
 ## 核心功能
 
@@ -26,14 +25,14 @@
 
 ## 技术栈
 
-| 层 | 技术 |
-|---|---|
-| 后端 | FastAPI、SQLAlchemy 2.0（async）、PostgreSQL、Redis、Alembic、APScheduler |
-| AI | FastMCP（stdio）、火山方舟 Ark、Redis 会话、`ai_chat_trace` 观测 |
-| 实时与任务 | SSE / WebSocket + Redis Pub/Sub、`job_queue` 持久化任务（Worker 灰度中） |
-| Web | Vue 3、Element Plus、Pinia、vue-router、Vite |
-| 小程序 | uni-app + Vue 3 + TypeScript（详见 [apps/miniapp/README.md](apps/miniapp/README.md)） |
-| 工程化 | pnpm monorepo、uv、Docker Compose、Nginx、GitHub Actions |
+| 层     | 技术                                                                                |
+| ----- | --------------------------------------------------------------------------------- |
+| 后端    | FastAPI、SQLAlchemy 2.0（async）、PostgreSQL、Redis、Alembic、APScheduler                |
+| AI    | FastMCP（stdio）、火山方舟 Ark、Redis 会话、`ai_chat_trace` 观测                               |
+| 实时与任务 | SSE / WebSocket + Redis Pub/Sub、`job_queue` 持久化任务（Worker 灰度中）                     |
+| Web   | Vue 3、Element Plus、Pinia、vue-router、Vite                                          |
+| 小程序   | uni-app + Vue 3 + TypeScript（详见 [apps/miniapp/README.md](apps/miniapp/README.md)） |
+| 工程化   | pnpm monorepo、uv、Docker Compose、Nginx、GitHub Actions                              |
 
 ## 项目结构
 
@@ -42,8 +41,8 @@ class_booking_system/
 ├── apps/
 │   ├── api/                # FastAPI 后端（业务在 src/app/modules/，AI 在 src/app/ai/）
 │   ├── admin-web/          # 管理端（端口 5174）
-│   ├── student-web/        # 学员端（端口 5173）
-│   ├── teacher-web/        # 教师端（端口 5175）
+│   ├── student-web/        # 学员端（端口 5173 ❌）
+│   ├── teacher-web/        # 教师端（端口 5175 ❌）
 │   └── miniapp/            # 微信小程序
 ├── packages/
 │   ├── api-client/         # Web 三端共享 HTTP 客户端
@@ -122,14 +121,14 @@ pnpm gen:types                # 后端接口变更后重新生成 packages/api-t
 
 ## 文档地图
 
-| 文档 | 内容 |
-|---|---|
-| [docs/ai/plans/README.md](docs/ai/plans/README.md) | AI 能力规划总览与当前阶段 |
-| [docs/ai/plans/05-ai-agent-hands-on.md](docs/ai/plans/05-ai-agent-hands-on.md) | AI Agent 动手任务清单（学习/转型） |
-| [docs/deployment.md](docs/deployment.md) | 生产部署细节与待办 |
-| [docs/delivery/execution-board.md](docs/delivery/execution-board.md) | 交付执行看板 |
-| [docs/delivery/history-t01-t16.md](docs/delivery/history-t01-t16.md) | 早期开发日志归档（2026-06 ~ 08，仅供回溯） |
-| [.trae/rules/](.trae/rules/) | 架构、安全、AI、测试等工程规范 |
+| 文档                                                                             | 内容                           |
+| ------------------------------------------------------------------------------ | ---------------------------- |
+| [docs/ai/plans/README.md](docs/ai/plans/README.md)                             | AI 能力规划总览与当前阶段               |
+| [docs/ai/plans/05-ai-agent-hands-on.md](docs/ai/plans/05-ai-agent-hands-on.md) | AI Agent 动手任务清单（学习/转型）       |
+| [docs/deployment.md](docs/deployment.md)                                       | 生产部署细节与待办                    |
+| [docs/delivery/execution-board.md](docs/delivery/execution-board.md)           | 交付执行看板                       |
+| [docs/delivery/history-t01-t16.md](docs/delivery/history-t01-t16.md)           | 早期开发日志归档（2026-06 \~ 08，仅供回溯） |
+| [.trae/rules/](.trae/rules/)                                                   | 架构、安全、AI、测试等工程规范             |
 
 ## 体验与联系
 

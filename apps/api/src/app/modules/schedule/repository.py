@@ -4,9 +4,9 @@ Schedule Repository - 排期数据访问层
 提供排期相关的数据库操作，继承 TenantAwareRepository 实现自动多租户隔离。
 """
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_repository import TenantAwareRepository
@@ -30,10 +30,12 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
         teacher_id: int | None = None,
         classroom_id: int | None = None,
         status: int | None = None,
+        display_status: int | None = None,
         start_from: datetime | None = None,
         start_to: datetime | None = None,
         page: int = 1,
         page_size: int = 20,
+        grace_minutes: int = 30,
     ) -> tuple[list[CourseSchedule], int]:
         """搜索排期（支持多条件筛选）"""
         base_query = select(CourseSchedule)
@@ -79,6 +81,43 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
         if start_to:
             base_query = base_query.where(CourseSchedule.start_at <= start_to)
             count_query = count_query.where(CourseSchedule.start_at <= start_to)
+
+        # display_status 是「时间派生状态」，必须在 SQL 侧过滤：
+        # 否则先分页再过滤会导致命中项不在当前页、total 与实际不符
+        # （表现为「选了已取消却查不到，必须叠加日期范围」）。
+        if display_status is not None:
+            now = datetime.now(UTC)
+            grace = timedelta(minutes=grace_minutes)
+            cancelled = CourseSchedule.status == ScheduleStatus.CANCELLED.value
+            finished = CourseSchedule.status == ScheduleStatus.FINISHED.value
+            active = CourseSchedule.status.notin_(
+                [ScheduleStatus.CANCELLED.value, ScheduleStatus.FINISHED.value]
+            )
+            time_finished = and_(active, CourseSchedule.end_at + grace <= now)
+            ongoing = and_(
+                active,
+                CourseSchedule.start_at <= now,
+                CourseSchedule.end_at > now,
+            )
+
+            if display_status == 3:  # 已取消
+                condition = cancelled
+            elif display_status == 4:  # 已完成
+                condition = or_(finished, time_finished)
+            elif display_status == 2:  # 上课中
+                condition = ongoing
+            else:  # 1 待上课
+                condition = and_(
+                    active,
+                    CourseSchedule.end_at + grace > now,
+                    or_(
+                        CourseSchedule.start_at > now,
+                        CourseSchedule.end_at <= now,
+                    ),
+                )
+
+            base_query = base_query.where(condition)
+            count_query = count_query.where(condition)
 
         from app.core.tenant_context import get_tenant_id
 

@@ -93,7 +93,7 @@
 <script setup lang="ts">
 import { membershipApi } from "@/api";
 import AppIcon from "@/components/AppIcon.vue";
-import { checkLogin } from "@/utils/auth";
+import { checkLogin, redirectToHome } from "@/utils/auth";
 import { onLoad } from "@dcloudio/uni-app";
 import { computed, ref } from "vue";
 
@@ -220,7 +220,8 @@ const goBookings = () => {
 };
 
 const goHome = () => {
-  uni.reLaunch({ url: "/pages/index/index" });
+  // 按登录角色回到对应首页（学员 → 课程列表），而不是 /pages/index/index（微信授权页）
+  redirectToHome();
 };
 
 const handleBackToRechoose = () => {
@@ -228,7 +229,8 @@ const handleBackToRechoose = () => {
   if (pages.length > 1) {
     uni.navigateBack();
   } else {
-    uni.reLaunch({ url: "/pages/index/index" });
+    // 无上级页面时同样回首页，避免落到登录页
+    redirectToHome();
   }
 };
 

@@ -25,6 +25,22 @@ logger = logging.getLogger(__name__)
 job_repo = JobQueueRepository()
 
 
+async def _regular_defaults(db: AsyncSession, tenant_id: int) -> tuple[int, int]:
+    """读取租户常规课成课阈值（机构设置 → 预约配置），缺省回退默认值。"""
+    settings = get_settings()
+    fallback_min = getattr(settings, "REGULAR_CLASS_MIN_STUDENTS", 4)
+    fallback_cancel = getattr(settings, "REGULAR_CLASS_CANCEL_BEFORE_MINUTES", 90)
+
+    row = (
+        await db.execute(select(Tenant.settings).where(Tenant.id == tenant_id))
+    ).first()
+    ts = (row.settings if row and row.settings else {}) or {}
+    return (
+        int(ts.get("regular_min_students", fallback_min)),
+        int(ts.get("regular_cancel_minutes", fallback_cancel)),
+    )
+
+
 def finish_job_key(schedule_id: int) -> str:
     return f"schedule:{schedule_id}:complete"
 
@@ -41,10 +57,31 @@ def _job_specs(
     min_students: int | None,
     cancel_before_minutes: int | None,
     now: datetime,
+    course_type_code: str | None = None,
+    regular_min_students: int | None = None,
+    regular_cancel_minutes: int | None = None,
 ) -> list[tuple[str, str, dict[str, Any], datetime]]:
     """按当前配置计算排期应投递的延迟任务（类型 / 幂等键 / payload / run_at）。"""
     settings = get_settings()
+    default_min = getattr(settings, "REGULAR_CLASS_MIN_STUDENTS", 4)
+    default_cancel = getattr(settings, "REGULAR_CLASS_CANCEL_BEFORE_MINUTES", 90)
     specs: list[tuple[str, str, dict[str, Any], datetime]] = []
+
+    # 常规课：类型未单独配置时使用租户配置（机构设置 → 预约配置），
+    # 租户未配置时再回退到默认值。
+    if course_type_code == "regular":
+        if min_students is None:
+            min_students = (
+                regular_min_students
+                if regular_min_students is not None
+                else default_min
+            )
+        if cancel_before_minutes is None:
+            cancel_before_minutes = (
+                regular_cancel_minutes
+                if regular_cancel_minutes is not None
+                else default_cancel
+            )
 
     if settings.AUTO_FINISH_ENABLED:
         grace = timedelta(minutes=settings.AUTO_FINISH_GRACE_MINUTES)
@@ -88,9 +125,14 @@ async def sync_schedule_jobs(db: AsyncSession, schedule: CourseSchedule) -> None
         return
 
     now = datetime.now(UTC)
+    reg_min, reg_cancel = await _regular_defaults(db, schedule.tenant_id)
     row = (
         await db.execute(
-            select(CourseType.min_students, CourseType.cancel_before_minutes)
+            select(
+                CourseType.min_students,
+                CourseType.cancel_before_minutes,
+                CourseType.code,
+            )
             .join(Course, Course.course_type_code == CourseType.code)
             .where(Course.id == schedule.course_id)
         )
@@ -102,6 +144,9 @@ async def sync_schedule_jobs(db: AsyncSession, schedule: CourseSchedule) -> None
         end_at=schedule.end_at,
         min_students=row.min_students if row else None,
         cancel_before_minutes=row.cancel_before_minutes if row else None,
+        course_type_code=row.code if row else None,
+        regular_min_students=reg_min,
+        regular_cancel_minutes=reg_cancel,
         now=now,
     ):
         await job_repo.upsert(
@@ -181,6 +226,7 @@ async def backfill_schedule_jobs() -> dict[str, int]:
         stats["tenants"] += 1
         try:
             async with SessionLocal() as db:
+                reg_min, reg_cancel = await _regular_defaults(db, tenant_id)
                 rows = (
                     await db.execute(
                         select(
@@ -189,6 +235,7 @@ async def backfill_schedule_jobs() -> dict[str, int]:
                             CourseSchedule.end_at,
                             CourseType.min_students,
                             CourseType.cancel_before_minutes,
+                            CourseType.code,
                         )
                         .join(Course, CourseSchedule.course_id == Course.id)
                         .outerjoin(
@@ -209,6 +256,9 @@ async def backfill_schedule_jobs() -> dict[str, int]:
                         end_at=row.end_at,
                         min_students=row.min_students,
                         cancel_before_minutes=row.cancel_before_minutes,
+                        course_type_code=row.code,
+                        regular_min_students=reg_min,
+                        regular_cancel_minutes=reg_cancel,
                         now=now,
                     ):
                         job = await job_repo.enqueue(

@@ -24,6 +24,7 @@ dependencies = [
     "alibabacloud-credentials>=1.0.12",
     "pillow>=13.0.0",
     "httpx>=0.27.0",
+    "websockets>=16.0",
 ]
 
 [dependency-groups]

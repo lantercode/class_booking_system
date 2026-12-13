@@ -420,6 +420,8 @@ class TenantAwareRepository(BaseRepository[ModelType]):
     async def get_by_id(self, db: AsyncSession, id: int, **kwargs) -> ModelType | None:
         tenant_id = await self._get_tenant_id()
         result = await super().get_by_id(db, id, **kwargs)
+        # 为什么要再校验一次租户id？
+        # 因为在业务校验中已经检查过了，但是为了确保幂等性，这里再检查一次。
         if result and hasattr(result, "tenant_id") and result.tenant_id != tenant_id:
             return None
         return result

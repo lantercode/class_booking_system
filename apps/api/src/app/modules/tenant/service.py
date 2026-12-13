@@ -30,6 +30,8 @@ class TenantService:
         return {
             "booking_cancel_minutes": settings.get("booking_cancel_minutes", 90),
             "booking_advance_days": settings.get("booking_advance_days", 14),
+            "regular_min_students": settings.get("regular_min_students", 4),
+            "regular_cancel_minutes": settings.get("regular_cancel_minutes", 90),
         }
 
     async def get_tenant_info(self, db: AsyncSession, tenant_id: int) -> dict:
@@ -76,6 +78,8 @@ class TenantService:
         return {
             "booking_cancel_minutes": merged.get("booking_cancel_minutes", 90),
             "booking_advance_days": merged.get("booking_advance_days", 14),
+            "regular_min_students": merged.get("regular_min_students", 4),
+            "regular_cancel_minutes": merged.get("regular_cancel_minutes", 90),
         }
 
     async def update_info(self, db: AsyncSession, tenant_id: int, data: dict) -> dict:

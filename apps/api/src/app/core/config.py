@@ -46,6 +46,26 @@ class Settings(BaseSettings):
     AI_CHAT_RATE_LIMIT: int = 20
     AI_CHAT_RATE_WINDOW: int = 60
 
+    # Tool 执行审计开关（测试环境关闭，避免单测写库）
+    AI_TOOL_AUDIT_ENABLED: bool = True
+
+    # 语音识别（ASR）
+    ASR_PROVIDER: Literal["mock", "bailian"] = "mock"
+    ASR_MOCK_TEXT: str = "帮我查一下明天的瑜伽课"
+    ASR_MAX_AUDIO_BYTES: int = 2 * 1024 * 1024
+
+    # ---- 阿里云百炼 Qwen-Audio-ASR-Flash-Message（WebSocket 实时流式） ----
+    # WSS endpoint 形态：wss://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api-ws/v1/inference
+    # WorkspaceId 从 bailian.console.aliyun.com → 设置 → 业务空间 获取
+    BAILIAN_ASR_API_KEY: str = Field(default="", repr=False)
+    BAILIAN_ASR_WS_URL: str = ""
+    BAILIAN_ASR_MODEL: str = "qwen-audio-3.1-asr-flash-message"
+    # 实时流式专用模型：会持续返回中间结果（边说边出字）
+    BAILIAN_ASR_STREAM_MODEL: str = "qwen-audio-3.1-asr-flash-streaming"
+    BAILIAN_ASR_TIMEOUT_SECONDS: float = 15.0
+    # 可选：预编译热词表 ID（百炼控制台创建）
+    BAILIAN_ASR_VOCABULARY_ID: str = ""
+
     # ============================================================
     # AI LLM 接入（火山方舟 / 默认关闭，关闭时行为与纯规则链路一致）
     # ============================================================
@@ -117,6 +137,10 @@ class Settings(BaseSettings):
 
     # 自动取消人数不足课程
     AUTO_CANCEL_UNDERBOOKED_ENABLED: bool = True
+    # 常规课成课规则兜底默认值（租户在「机构设置 → 预约配置」中修改，
+    # 租户未配置时使用这里的默认值）
+    REGULAR_CLASS_MIN_STUDENTS: int = 4
+    REGULAR_CLASS_CANCEL_BEFORE_MINUTES: int = 90
 
     # F6.3：PENDING 期卡超期未激活自动作废
     PENDING_CARD_CANCEL_ENABLED: bool = True

@@ -145,7 +145,6 @@ class AuthService:
         Raises:
             ValidationException: 手机号已存在/租户不存在等
         """
-        # TODO: 实现用户注册逻辑
         # 根据 tenant_slug 查询租户 -- 系统中暂时默认了一个租户，所以前端都先默认这个租户所以一定能找到
         tenant = await AuthRepository.get_tenant_by_slug(session, data.tenant_slug)
         if not tenant:
@@ -214,7 +213,6 @@ class AuthService:
         Raises:
             ValidationException: 手机号/密码错误/账号已被禁用等
         """
-        # TODO: 实现用户登录逻辑
         # 根据tenant_slug查询租户
         tenant = await AuthRepository.get_tenant_by_slug(session, data.tenant_slug)
         if not tenant:

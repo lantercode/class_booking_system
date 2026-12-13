@@ -67,6 +67,8 @@ type UniCompatibleRequestMethod =
 export interface TenantSettings {
   booking_cancel_minutes: number;
   booking_advance_days: number;
+  regular_min_students: number;
+  regular_cancel_minutes: number;
 }
 
 /** 租户信息 GET /tenant/info（后端 TenantService.get_tenant_info） */
@@ -876,6 +878,13 @@ export const aiChatApi = {
 
   clearHistory(session_id: string = "default") {
     return request(`/ai/history`, "DELETE", { session_id });
+  },
+};
+
+export const asrApi = {
+  /** 上传录音并转文字（mp3/wav，≤2MB） */
+  transcribe(filePath: string) {
+    return uploadFile<{ text: string }>("/asr/transcribe", filePath, {});
   },
 };
 

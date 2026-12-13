@@ -36,6 +36,9 @@ if not _test_redis_url:
     _test_redis_url = _with_redis_db(_base_redis_url, 15)
 os.environ["REDIS_URL"] = _test_redis_url
 
+# 单测默认关闭 Tool 审计写库；记录器专项测试显式传 enabled=True
+os.environ.setdefault("AI_TOOL_AUDIT_ENABLED", "false")
+
 import asyncio
 import threading
 import time

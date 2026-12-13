@@ -19,6 +19,7 @@ from app.ai.agent.loop import AgentLoop
 from app.ai.agent.prompts import build_llm_messages
 from app.ai.agent.prompts import build_system_messages as compose_system_messages
 from app.ai.agent.session import SessionManager
+from app.ai.harness.recorder import ToolExecutionRecorder
 from app.ai.llm.base import LLMError
 from app.ai.llm.factory import get_llm_provider, is_llm_enabled_for_tenant
 from app.ai.mcp_server import (
@@ -79,6 +80,9 @@ class AgentRuntime:
         # 写操作拟执行结果（仅当前请求有效，由 HTTP 层序列化进响应）
         self.pending_action: dict | None = None
         self.logger = logging.getLogger(__name__)
+        # Tool 执行审计：尽力而为，记录失败不影响业务
+        self._tool_recorder = ToolExecutionRecorder()
+        self._current_session_id = "default"
 
     # ============================================================
     # System Prompt 组装（P2 LLM 适配层可直接复用）
@@ -118,6 +122,7 @@ class AgentRuntime:
           6. 释放锁
         """
         started_at = time.perf_counter()
+        self._current_session_id = session_id
         trace = self._new_trace(session_id, user_input)
         # 规则链路仍使用含明文身份的 system messages（仅用于日志元数据与既有链路）
         self.system_messages = self.build_system_messages()
@@ -432,22 +437,63 @@ class AgentRuntime:
         已认证 HTTP 上下文得到的 ``ToolContext`` 绑定到 ContextVar，再发起调用。
         """
         started_at = time.perf_counter()
+        ctx = self._tool_context()
+        execution_id: str | None = None
+        outcome: ToolOutcome | None = None
         try:
-            ctx = self._tool_context()
             if ctx is None:
                 # 未登录 / 上下文缺失：与 Tool 层保持同一套拒绝语义
-                return ToolOutcome(
+                outcome = ToolOutcome(
                     "business_error",
                     "请先登录后再使用该功能",
                     code=401,
                     error_type="AuthenticationError",
                 )
+                return outcome
+            # 先查可复用结果；命中则直接返回，未命中落 running 后执行
+            execution_id, cached = await self._tool_recorder.start_or_reuse(
+                tenant_id=ctx.tenant_id,
+                user_id=ctx.user_id,
+                session_id=self._current_session_id,
+                tool_name=tool_name,
+                arguments=arguments,
+            )
+            if cached is not None:
+                outcome = ToolOutcome(
+                    "success",
+                    cached.result_text or "",
+                    data=cached.result_data,
+                )
+                return outcome
             with tool_context(ctx):
-                return await execute_tool(tool_name, arguments)
+                outcome = await execute_tool(tool_name, arguments)
+                return outcome
         finally:
+            latency_ms = self._elapsed_ms(started_at)
+            if ctx is not None:
+                await self._tool_recorder.finish(
+                    tenant_id=ctx.tenant_id,
+                    execution_id=execution_id,
+                    status=self._tool_status(outcome),
+                    result_text=outcome.text if outcome else None,
+                    result_data=outcome.data if outcome else None,
+                    error_type=outcome.error_type if outcome else "UnhandledException",
+                    latency_ms=latency_ms,
+                )
             if trace is not None:
                 trace["tools"].append(tool_name)
-                trace["step_ms"][step] = self._elapsed_ms(started_at)
+                trace["step_ms"][step] = latency_ms
+
+    @staticmethod
+    def _tool_status(outcome: ToolOutcome | None) -> str:
+        """把 ToolOutcome 映射为审计状态；未返回结果视为系统异常。"""
+        if outcome is None:
+            return "system_error"
+        if outcome.ok:
+            return "success"
+        if outcome.kind in ("business_error", "system_error"):
+            return outcome.kind
+        return "system_error"
 
     def _handle_outcome(
         self, trace: dict | None, outcome: ToolOutcome, formatter=None
