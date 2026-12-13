@@ -8,7 +8,6 @@
 5. 租约过期 + 结果不明 -> manual
 """
 
-import pytest
 
 from app.ai.reliability.task_state import (
     DONE,

@@ -10,7 +10,7 @@
 """
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -22,8 +22,9 @@ from app.modules.task.repository import JobQueueRepository as TaskRepository
 
 @pytest.fixture(scope="function")
 async def sf():
-    from app.core.config import get_settings
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+    from app.core.config import get_settings
 
     settings = get_settings()
     engine = create_async_engine(settings.DATABASE_URL, echo=False, pool_size=4, max_overflow=4)
@@ -47,7 +48,7 @@ def _make_job(tenant_id: int, *, run_at: datetime | None = None) -> JobQueue:
         type="notify_student",
         idempotency_key=f"idem-{datetime.now().timestamp()}",
         payload={"booking_id": 1},
-        run_at=run_at or datetime.now(timezone.utc),
+        run_at=run_at or datetime.now(UTC),
         status=JobStatus.PENDING,
     )
 

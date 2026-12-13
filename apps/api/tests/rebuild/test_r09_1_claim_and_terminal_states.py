@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import text
@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.tenant_context import set_tenant_id
 from app.modules.task.models import JobQueue, JobStatus
-
 
 # ---------------------------------------------------------------------------
 # 影子实现（闭卷写，自己想出来的）
@@ -71,8 +70,9 @@ async def shadow_claim(db, *, worker_id: str, lease_seconds: int, batch_size: in
 
 async def shadow_mark_done(db, job_id: int) -> None:
     """成功回写：校验终态不可回退。"""
-    from app.modules.task.models import JobQueue, JobStatus
     from sqlalchemy import select, update
+
+    from app.modules.task.models import JobQueue, JobStatus
 
     row = (await db.execute(select(JobQueue).where(JobQueue.id == job_id))).scalar_one_or_none()
     if row is None:
@@ -90,8 +90,9 @@ async def shadow_mark_done(db, job_id: int) -> None:
 
 async def shadow_mark_failed(db, job_id: int, error_text: str, *, max_attempts: int) -> None:
     """失败回写：attempts+1，达上限转 dead。"""
+    from sqlalchemy import select, update
+
     from app.modules.task.models import JobQueue, JobStatus
-    from sqlalchemy import select, update, func
 
     row = (await db.execute(select(JobQueue).where(JobQueue.id == job_id))).scalar_one_or_none()
     if row is None:
@@ -118,8 +119,9 @@ async def shadow_mark_failed(db, job_id: int, error_text: str, *, max_attempts: 
 
 async def shadow_mark_dead(db, job_id: int, error_text: str) -> None:
     """标记死信：终态。"""
-    from app.modules.task.models import JobQueue, JobStatus
     from sqlalchemy import select, update
+
+    from app.modules.task.models import JobQueue, JobStatus
 
     row = (await db.execute(select(JobQueue).where(JobQueue.id == job_id))).scalar_one_or_none()
     if row is None:
@@ -163,9 +165,9 @@ def _make_job(tenant_id: int = 1, *, status: str = "pending") -> JobQueue:
     return JobQueue(
         tenant_id=tenant_id,
         type="test_task",
-        idempotency_key=f"r09-{datetime.now(timezone.utc).timestamp()}",
+        idempotency_key=f"r09-{datetime.now(UTC).timestamp()}",
         payload={"x": 1},
-        run_at=datetime.now(timezone.utc),
+        run_at=datetime.now(UTC),
         status=status,
     )
 
@@ -179,7 +181,6 @@ async def test_claim_pending_and_lease_expired(sf):
         job = _make_job()
         db.add(job)
         await db.commit()
-        job_id = job.id
 
     # A 认领
     async with sf() as db:

@@ -6,7 +6,6 @@
 - 超预算不重试
 """
 
-import pytest
 
 from app.ai.reliability.retry_policy import next_delay, should_retry
 

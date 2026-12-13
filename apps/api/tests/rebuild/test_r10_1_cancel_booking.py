@@ -25,7 +25,6 @@ from app.modules.booking.models import Booking, BookingSource, BookingStatus
 from app.modules.course.models import Course
 from app.modules.schedule.models import CourseSchedule
 
-
 # ---------------------------------------------------------------------------
 # 影子实现（闭卷写，对照真实 service.py:471-548）
 # ---------------------------------------------------------------------------

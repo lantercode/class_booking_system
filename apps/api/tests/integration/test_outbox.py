@@ -7,8 +7,6 @@
 4. Redis 更新成功但 PG 消费记录失败 -> 事件重投时 Redis 更新可安全重复
 """
 
-import asyncio
-from datetime import datetime, timezone
 
 import pytest
 
@@ -22,8 +20,9 @@ from app.ai.reliability.outbox import (
 
 @pytest.fixture(scope="function")
 async def sf():
-    from app.core.config import get_settings
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+    from app.core.config import get_settings
 
     settings = get_settings()
     engine = create_async_engine(settings.DATABASE_URL, echo=False, pool_size=4, max_overflow=4)
@@ -87,7 +86,7 @@ async def test_processed_event_write_failure_rolls_back(sf):
     # 简化版：验证 consume_once 的所有写在同一事务
     async with sf() as db:
         from sqlalchemy import select
-        before = (await db.execute(select(ProcessedEvent))).all()
+        (await db.execute(select(ProcessedEvent))).all()
 
     event = {"event_id": "e3", "event_type": "notify", "payload": {}}
     async with sf() as db:

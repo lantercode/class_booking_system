@@ -18,16 +18,25 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from enum import Enum
-from typing import Any
+from enum import StrEnum
 
-from sqlalchemy import Column, DateTime, Index, Integer, String, Text, UniqueConstraint, select, text
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    select,
+    text,
+)
 from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 
 
-class ToolExecutionStatus(str, Enum):
+class ToolExecutionStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
     SUCCEEDED = "succeeded"

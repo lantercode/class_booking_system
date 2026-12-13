@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 # 任务状态（与 modules/task/models.py JobStatus 保持一致）
 PENDING = "pending"
 RUNNING = "running"
