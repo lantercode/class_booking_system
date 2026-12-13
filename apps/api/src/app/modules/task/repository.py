@@ -208,60 +208,103 @@ class JobQueueRepository(BaseRepository[JobQueue]):
     # 执行结果写回
     # ------------------------------------------------------------------
 
-    async def mark_done(self, db: AsyncSession, job_id: int) -> None:
-        """任务执行成功，标记为 DONE。"""
-        stmt = (
-            update(JobQueue)
-            .where(JobQueue.id == job_id)
-            .values(
-                status=JobStatus.DONE,
-                finished_at=func.now(),
-                locked_by=None,
-                locked_at=None,
-            )
+    async def mark_done(self, db: AsyncSession, job_id: int, *, worker_id: str | None = None) -> int:
+        """任务执行成功，标记为 DONE。
+
+        **终态校验**：DONE / DEAD 不可再迁移。
+        **Fencing Token**：如果传 worker_id，只允许当前持有者写回；旧 Worker 租约过期后
+        locked_by 已被新 Worker 覆盖 → WHERE 匹配 0 行 → 返回影响行数 0。
+
+        返回 UPDATE 影响行数（1 = 成功写回，0 = 终态或 fencing 不匹配跳过）。
+        """
+        # 1. 终态校验（先查，避免对 DONE/DEAD 重复写回）
+        existing = (
+            await db.execute(select(JobQueue).where(JobQueue.id == job_id))
+        ).scalar_one_or_none()
+        if existing is None:
+            return 0
+        if existing.status in {JobStatus.DONE, JobStatus.DEAD}:
+            return 0  # 终态不迁移，幂等跳过
+
+        # 2. Fencing Token：只允许当前 locked_by 写回
+        stmt = update(JobQueue).where(JobQueue.id == job_id)
+        if worker_id is not None:
+            stmt = stmt.where(JobQueue.locked_by == worker_id)
+        stmt = stmt.values(
+            status=JobStatus.DONE,
+            finished_at=func.now(),
+            locked_by=None,
+            locked_at=None,
         )
-        await db.execute(stmt)
+        result = await db.execute(stmt)
+        return result.rowcount or 0
 
     async def mark_failed(
         self,
         db: AsyncSession,
         job_id: int,
         error_text: str,
-    ) -> None:
-        """任务执行失败，attempts +1，状态置 FAILED（下次可被 claim 重试）。"""
-        stmt = (
-            update(JobQueue)
-            .where(JobQueue.id == job_id)
-            .values(
-                status=JobStatus.FAILED,
-                attempts=JobQueue.attempts + 1,
-                last_error=error_text[:1000],  # 截断保护
-                locked_by=None,
-                locked_at=None,
-            )
+        *,
+        worker_id: str | None = None,
+    ) -> int:
+        """任务执行失败，attempts +1，状态置 FAILED（下次可被 claim 重试）。
+
+        返回 UPDATE 影响行数（1 = 成功写回，0 = 终态或 fencing 不匹配跳过）。
+        """
+        existing = (
+            await db.execute(select(JobQueue).where(JobQueue.id == job_id))
+        ).scalar_one_or_none()
+        if existing is None:
+            return 0
+        if existing.status in {JobStatus.DONE, JobStatus.DEAD}:
+            return 0  # 终态不迁移
+
+        stmt = update(JobQueue).where(JobQueue.id == job_id)
+        if worker_id is not None:
+            stmt = stmt.where(JobQueue.locked_by == worker_id)
+        stmt = stmt.values(
+            status=JobStatus.FAILED,
+            attempts=JobQueue.attempts + 1,
+            last_error=error_text[:1000],
+            locked_by=None,
+            locked_at=None,
         )
-        await db.execute(stmt)
+        result = await db.execute(stmt)
+        return result.rowcount or 0
 
     async def mark_dead(
         self,
         db: AsyncSession,
         job_id: int,
         error_text: str,
-    ) -> None:
-        """重试次数耗尽，标记 DEAD（终态，不再被 claim）。"""
-        stmt = (
-            update(JobQueue)
-            .where(JobQueue.id == job_id)
-            .values(
-                status=JobStatus.DEAD,
-                attempts=JobQueue.attempts + 1,
-                last_error=error_text[:1000],
-                finished_at=func.now(),
-                locked_by=None,
-                locked_at=None,
-            )
+        *,
+        worker_id: str | None = None,
+    ) -> int:
+        """重试次数耗尽，标记 DEAD（终态，不再被 claim）。
+
+        返回 UPDATE 影响行数（1 = 成功写回，0 = 终态或 fencing 不匹配跳过）。
+        """
+        existing = (
+            await db.execute(select(JobQueue).where(JobQueue.id == job_id))
+        ).scalar_one_or_none()
+        if existing is None:
+            return 0
+        if existing.status in {JobStatus.DONE, JobStatus.DEAD}:
+            return 0  # 终态不迁移
+
+        stmt = update(JobQueue).where(JobQueue.id == job_id)
+        if worker_id is not None:
+            stmt = stmt.where(JobQueue.locked_by == worker_id)
+        stmt = stmt.values(
+            status=JobStatus.DEAD,
+            attempts=JobQueue.attempts + 1,
+            last_error=error_text[:1000],
+            finished_at=func.now(),
+            locked_by=None,
+            locked_at=None,
         )
-        await db.execute(stmt)
+        result = await db.execute(stmt)
+        return result.rowcount or 0
 
     # ------------------------------------------------------------------
     # 辅助查询

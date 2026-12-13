@@ -203,16 +203,22 @@ class JobWorker:
                 "[JobWorker] 未知任务类型 id=%s type=%s tenant=%s",
                 jid, jtype, jtenant,
             )
-            await self._repo.mark_dead(db, jid, f"未知任务类型: {jtype}")
+            await self._repo.mark_dead(db, jid, f"未知任务类型: {jtype}", worker_id=self._worker_id)
             return
 
         try:
             await handler(db, jpayload, tenant_id=jtenant)
-            await self._repo.mark_done(db, jid)
-            logger.info(
-                "[JobWorker] ✅ DONE id=%s type=%s tenant=%s",
-                jid, jtype, jtenant,
-            )
+            affected = await self._repo.mark_done(db, jid, worker_id=self._worker_id)
+            if affected == 0:
+                logger.warning(
+                    "[JobWorker] mark_done 影响 0 行（终态或 fencing 不匹配）id=%s locked_by 可能已被覆盖",
+                    jid,
+                )
+            else:
+                logger.info(
+                    "[JobWorker] ✅ DONE id=%s type=%s tenant=%s",
+                    jid, jtype, jtenant,
+                )
         except Exception as exc:
             error_text = (
                 f"{exc.__class__.__name__}: {exc}\n"
@@ -225,11 +231,19 @@ class JobWorker:
                     jid, jtype, jtenant,
                     next_attempts, self._max_attempts, error_text[:200],
                 )
-                await self._repo.mark_dead(db, jid, error_text)
+                affected = await self._repo.mark_dead(db, jid, error_text, worker_id=self._worker_id)
+                if affected == 0:
+                    logger.warning(
+                        "[JobWorker] mark_dead 影响 0 行（终态或 fencing 不匹配）id=%s", jid,
+                    )
             else:
                 logger.warning(
                     "[JobWorker] ⚠️ FAILED id=%s type=%s tenant=%s attempts=%d/%d 错误: %s",
                     jid, jtype, jtenant,
                     next_attempts, self._max_attempts, error_text[:200],
                 )
-                await self._repo.mark_failed(db, jid, error_text)
+                affected = await self._repo.mark_failed(db, jid, error_text, worker_id=self._worker_id)
+                if affected == 0:
+                    logger.warning(
+                        "[JobWorker] mark_failed 影响 0 行（终态或 fencing 不匹配）id=%s", jid,
+                    )
