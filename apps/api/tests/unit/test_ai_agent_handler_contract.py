@@ -7,6 +7,7 @@
 4. AgentRuntime 全链路 mock，确认不会意外触发 SessionLocal。
 """
 
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -124,7 +125,9 @@ async def test_query_schedules_empty_result_is_structured_tool_outcome(monkeypat
     monkeypatch.setattr(mcp_server, "ScheduleService", FakeScheduleService)
     monkeypatch.setattr(mcp_server, "_gate", fake_gate)
 
-    outcome = await mcp_server.query_schedules_impl(date="2026-11-07", days=1)
+    # 未来日期，避开 _parse_date 的范围窗口（今天前 30 ~ 后 90）
+    future_date = (datetime.now() + timedelta(days=10)).strftime("%Y-%m-%d")
+    outcome = await mcp_server.query_schedules_impl(date=future_date, days=1)
 
     assert isinstance(outcome, ToolOutcome)
     assert outcome.ok is True
