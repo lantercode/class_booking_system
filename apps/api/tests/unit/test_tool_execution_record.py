@@ -84,7 +84,7 @@ async def test_succeeded_cannot_be_overwritten_by_failed(sf):
         await db.commit()
 
     async with sf() as db:
-        with pytest.raises(Exception):  # TODO(你): 定义具体异常类型
+        with pytest.raises(ValueError):  # 终态 SUCCEEDED 不可回退到 FAILED
             await finish_execution(
                 db, execution_id=eid, status=ToolExecutionStatus.FAILED,
                 result=None, error="boom",

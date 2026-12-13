@@ -243,7 +243,7 @@ async def test_mark_done_then_cannot_fail(sf):
     # 尝试标记 failed → 应拒绝
     async with sf() as db:
         set_tenant_id(1)
-        with pytest.raises(Exception):
+        with pytest.raises(ValueError):  # 终态 DEAD 不可再迁移
             await shadow_mark_failed(db, job_id, "too late", max_attempts=5)
             await db.flush()
 
