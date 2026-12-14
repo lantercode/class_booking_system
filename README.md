@@ -132,9 +132,24 @@ pnpm gen:types                # 后端接口变更后重新生成 packages/api-t
 
 ## 体验与联系
 
-微信公众号（学员端服务通知 / 内容更新）：
+<table>
+<tr>
+<td align="center" width="260">
 
-![微信公众号二维码](docs/assets/wechat-qr.jpg)
+**联系微信**
+
+![](docs/assets/wechat-qr.jpg)
+
+</td>
+<td align="center" width="260">
+
+**小程序体验（12 月 21 日前有效）**
+
+![](docs/assets/miniapp-qr.png)
+
+</td>
+</tr>
+</table>
 
 ## License
 
