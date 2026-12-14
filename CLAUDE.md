@@ -176,15 +176,12 @@ docs/             # 架构/业务/交付文档
 
 **证据**：审查须给出实际命令与结果（如 `git diff`、`ruff`/`pytest`/`vue-tsc` 输出），不以「基本通过」代替。
 
-## 10. 文档缺失 / 规则冲突（待确认清单）
+## 10. 待确认项（后续治理清单）
 
-以下为核对中发现的问题，**未擅自修改**，供后续处理。已在 2026-12-14 部分修复（见 ✅ 标记）。
+以下为核对中发现、**仍需处理**的问题；已修复条目（`project_rules.md` 缺失、种子密码不一致、README Python 版本）均已清理出本节，权威记录在根目录 `project_rules.md`。
 
-1. ✅ **`project_rules.md` 已创建**：原本仓库中不存在，现已在根目录创建，集中记录 `PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` `/api/v1/courses` 通配、`get_current_user` 黑名单缺失、`ai/rag/retriever` stub 等债务；原规则内联说明仍保留作为双保险。
-2. ✅ **种子密码已统一**：`.trae/rules/development/commands.md` 原写 `password123`，已修正为 `Test@123456`（与 `scripts/seed.py`、README 一致）。
-3. **`docs/architecture.md` 过期断言**：称 teacher-web/packages 不存在、`RateLimiterMiddleware` 未注册、Scheduler 全 5 分钟 —— 实际 teacher-web/packages 均存在、`main.py` 已注册限流、各任务间隔不同（`main.py` 为准）。`[待确认]` 是否重写此文档。
-4. ✅ **Python 版本已统一**：README 徽章和正文原写 3.13，已修正为 `3.12+`（与 `pyproject.toml` `requires-python>=3.12` 一致）。
-5. **`main.py` 限流路径**：`/api/v1/ai/chat` 等已注册限流；`docs/architecture.md` 所述「未注册」为历史状态。`[待确认]` 生产 `only_path_limits` 是否符合预期。
-6. **`payment`/`order` 模块**：仅有 `models.py`（payment 有 service），未见 router 挂载 —— `[待确认]` 是否为未完成业务。
-7. **多 Agent 角色实体**：orchestration 与 v3 定义的专业 Agent、test-engineer 均不在仓库（Trae 客户端侧），Claude 侧以单 Agent 折叠流程执行。（架构说明，非冲突。）
-8. **已知技术债（规则自述，仍有效）**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`get_current_user` 未集成黑名单检查、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详见根目录 `project_rules.md`。
+1. **`docs/architecture.md` 过期断言**：称 teacher-web/packages 不存在、`RateLimiterMiddleware` 未注册、Scheduler 全 5 分钟 —— 实际 teacher-web/packages 均存在、`main.py` 已注册限流、各任务间隔不同（`main.py` 为准）。`[待确认]` 是否重写此文档。
+2. **`main.py` 限流路径**：`/api/v1/ai/chat` 等已注册限流；`docs/architecture.md` 所述「未注册」为历史状态。`[待确认]` 生产 `only_path_limits` 是否符合预期。
+3. **`payment`/`order` 模块**：仅有 `models.py`（payment 有 service），未见 router 挂载 —— `[待确认]` 是否为未完成业务。
+4. **多 Agent 角色实体**：orchestration 与 v3 定义的专业 Agent、test-engineer 均不在仓库（Trae 客户端侧），Claude 侧以单 Agent 折叠流程执行。（架构说明，非冲突。）
+5. **已知技术债（规则自述，仍有效）**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`get_current_user` 未集成黑名单检查、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详见根目录 `project_rules.md`。
