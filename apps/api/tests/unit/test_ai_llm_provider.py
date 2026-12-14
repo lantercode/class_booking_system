@@ -6,13 +6,13 @@ import json
 import httpx
 import pytest
 
-from app.ai.llm.openai_compat import OpenAICompatProvider
 from app.ai.llm.base import (
     LLMAuthError,
     LLMRateLimitError,
     LLMResponseError,
     LLMTimeoutError,
 )
+from app.ai.llm.openai_compat import OpenAICompatProvider
 
 _API_KEY = "unit-test-secret-key"
 
