@@ -178,9 +178,5 @@ docs/             # 架构/业务/交付文档
 
 ## 10. 已知问题与未完成业务
 
-以下为核对中确认的条目，**已核实代码事实**，不再标记「待确认」。
-
-1. **`docs/architecture.md` 部分过期**：称 teacher-web/packages 不存在、`RateLimiterMiddleware` 未注册、Scheduler 全 5 分钟 —— 实际 teacher-web/packages 均存在、`main.py:330` 已注册限流（`only_path_limits=True` 仅对 `/api/v1/ai/chat` 限流，符合预期）、各任务间隔不同。以 `main.py`、`packages/`、`apps/teacher-web/` 代码为准；本文件 `docs/architecture.md` 为历史版本，后续按需重写。
-2. **`payment` / `order` 模块未完成**：`order/models.py` 有完整模型（含 3 个索引）但无 service/repository/router；`payment/models.py` + `payment/service.py` 仅实现 `handle_payment_callback` 回调处理。两者均未在 `main.py` 挂载 router，完整订单→支付→发卡链路未实现。属于未完成业务，非 bug。
-3. **多 Agent 角色实体**（架构说明）：orchestration 与 v3 定义的专业 Agent（project-architect / frontend / backend / database / mcp-engineer / test-engineer）均在 Trae 客户端侧配置，仓库不定义。Claude Code 以单 Agent 折叠执行 Phase 0–7 流程，不额外引入子 Agent 抽象。**正常边界划分，非冲突**。
-4. **已知技术债**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。**注意**：`project_rules.md` 原第 3 条「get_current_user 未集成黑名单检查」已核实为**错误描述**——`auth.py:59` 已调 `is_token_blacklisted`、`ENABLE_TOKEN_BLACKLIST` 默认 True，黑名单全链路工作。详见根目录 `project_rules.md`。
+1. **`payment` / `order` 模块未完成**：`order/models.py` 有完整模型（含 3 个索引）但无 service/repository/router；`payment/models.py` + `payment/service.py` 仅实现 `handle_payment_callback` 回调处理。两者均未在 `main.py` 挂载 router，完整订单→支付→发卡链路未实现。属于未完成业务，非 bug。
+2. **已知技术债**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详细债务清单与治理建议见根目录 `project_rules.md`（黑名单检查已核实为 ✅ 已修复）。
