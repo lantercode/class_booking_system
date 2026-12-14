@@ -1,4 +1,4 @@
-"""ArkProvider 单测：httpx.MockTransport，不联网。"""
+"""OpenAICompatProvider 单测：httpx.MockTransport，不联网。"""
 
 import asyncio
 import json
@@ -6,7 +6,7 @@ import json
 import httpx
 import pytest
 
-from app.ai.llm.ark import ArkProvider
+from app.ai.llm.openai_compat import OpenAICompatProvider
 from app.ai.llm.base import (
     LLMAuthError,
     LLMRateLimitError,
@@ -17,14 +17,16 @@ from app.ai.llm.base import (
 _API_KEY = "unit-test-secret-key"
 
 
-def _make_provider(handler, *, max_retries: int = 2) -> ArkProvider:
-    return ArkProvider(
+def _make_provider(handler, *, max_retries: int = 2, thinking_disabled: bool = True) -> OpenAICompatProvider:
+    return OpenAICompatProvider(
+        provider_name="test",
         api_key=_API_KEY,
         base_url="https://ark.example.com/api/v3",
         model="doubao-seed-2-1-lite-260915",
         timeout_ms=1000,
         max_retries=max_retries,
         max_tokens=800,
+        thinking_disabled=thinking_disabled,
         transport=httpx.MockTransport(handler),
     )
 
@@ -50,7 +52,7 @@ async def test_request_payload_disables_thinking_and_streaming():
         captured["auth"] = request.headers.get("Authorization")
         return httpx.Response(200, json=_ok_payload())
 
-    provider = _make_provider(handler)
+    provider = _make_provider(handler, thinking_disabled=True)
     try:
         await provider.chat(messages=[{"role": "user", "content": "hi"}])
     finally:
@@ -64,6 +66,25 @@ async def test_request_payload_disables_thinking_and_streaming():
     assert body["model"] == "doubao-seed-2-1-lite-260915"
     assert captured["auth"] == f"Bearer {_API_KEY}"
     assert "tools" not in body
+
+
+@pytest.mark.asyncio
+async def test_request_payload_without_thinking_disabled():
+    """其他 Provider（如 DeepSeek）不需要 thinking 参数。"""
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json=_ok_payload())
+
+    provider = _make_provider(handler, thinking_disabled=False)
+    try:
+        await provider.chat(messages=[{"role": "user", "content": "hi"}])
+    finally:
+        await provider.aclose()
+
+    assert "thinking" not in captured["body"]
+    assert captured["body"]["stream"] is False
 
 
 @pytest.mark.asyncio

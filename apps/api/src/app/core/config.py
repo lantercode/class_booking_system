@@ -1,8 +1,9 @@
 """应用配置 - 基于 Pydantic Settings 加载 .env."""
 
+import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -67,14 +68,24 @@ class Settings(BaseSettings):
     BAILIAN_ASR_VOCABULARY_ID: str = ""
 
     # ============================================================
-    # AI LLM 接入（火山方舟 / 默认关闭，关闭时行为与纯规则链路一致）
+    # AI LLM 接入（多 Provider，统一 OpenAI 兼容协议）
     # ============================================================
-    # 方舟密钥：只能来自环境变量 / .env.*，禁止硬编码；禁止出现在日志与异常中
-    ARK_API_KEY: str = Field(default="", repr=False)
     AI_LLM_ENABLED: bool = False
+    # ---- 多 Provider 配置（JSON，覆盖下方 ARK_API_KEY 旧配置） ----
+    # 示例：
+    #   AI_LLM_PROVIDERS_JSON='[
+    #     {"name":"ark","api_key":"xxx","base_url":"https://ark.cn-beijing.volces.com/api/v3","model":"doubao-seed-2-1-lite-260915","thinking_disabled":true},
+    #     {"name":"deepseek","api_key":"yyy","base_url":"https://api.deepseek.com/v1","model":"deepseek-chat"}
+    #   ]'
+    AI_LLM_PROVIDERS_JSON: str = Field(default="", repr=False)
+    # 默认 Provider 名（多 Provider 模式下必填）；空则从 ARK_API_KEY 旧配置自动构造
+    AI_LLM_PROVIDER: str = ""
+
+    # ---- 旧单 Provider 配置（向后兼容，未配 JSON 时生效） ----
+    ARK_API_KEY: str = Field(default="", repr=False)
     AI_LLM_BASE_URL: str = "https://ark.cn-beijing.volces.com/api/v3"
     AI_LLM_MODEL: str = "doubao-seed-2-1-lite-260915"
-    # 模型白名单（逗号分隔），防止误配视频/高价模型
+    # 模型白名单（逗号分隔），防止误配视频/高价模型（多 Provider 模式下此白名单对所有 Provider 生效）
     AI_LLM_ALLOWED_MODELS: str = (
         "doubao-seed-2-1-lite-260915,"
         "doubao-seed-2-1-pro-260915,"
@@ -242,17 +253,49 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_llm(self) -> "Settings":
-        """AI LLM 配置校验：仅在启用时校验，关闭状态下不因缺少 Key 启动失败。"""
+        """AI LLM 配置校验：仅在启用时校验，关闭状态下不因缺少 Key 启动失败。
+
+        优先级：AI_LLM_PROVIDERS_JSON（多 Provider）> ARK_API_KEY（旧单 Provider）。
+        """
         if not self.AI_LLM_ENABLED:
             return self
 
-        if not self.ARK_API_KEY.strip():
-            raise ValueError("启用 AI_LLM 时 ARK_API_KEY 必填（仅支持环境变量注入）")
-
-        if self.AI_LLM_MODEL.strip() not in self.ai_llm_allowed_model_list:
+        # 先构造 provider 列表（复用下方 property 逻辑，避免重复解析）
+        providers = self._build_provider_specs()
+        if not providers:
             raise ValueError(
-                f"AI_LLM_MODEL 不在 AI_LLM_ALLOWED_MODELS 允许清单内，当前值 {self.AI_LLM_MODEL!r}"
+                "启用 AI_LLM 时必须提供至少一个 Provider："
+                "要么设置 AI_LLM_PROVIDERS_JSON，要么设置 ARK_API_KEY"
             )
+
+        # 指定默认 Provider 时必须存在
+        if self.AI_LLM_PROVIDER and self.AI_LLM_PROVIDER not in providers:
+            raise ValueError(
+                f"AI_LLM_PROVIDER={self.AI_LLM_PROVIDER!r} 不在可用 Provider 中，"
+                f"可用: {list(providers.keys())}"
+            )
+
+        # 默认 Provider 未指定时，多 Provider 模式下必须显式指定
+        if not self.AI_LLM_PROVIDER and self.AI_LLM_PROVIDERS_JSON.strip():
+            raise ValueError(
+                "使用 AI_LLM_PROVIDERS_JSON 多 Provider 模式时，"
+                "必须同时设置 AI_LLM_PROVIDER 指定默认 Provider 名"
+            )
+
+        # 每个 Provider 的 api_key 必填
+        for name, spec in providers.items():
+            if not spec.get("api_key", "").strip():
+                raise ValueError(f"Provider {name!r} 缺少 api_key")
+
+        # 模型白名单校验（仅对旧单 Provider 模式；多 Provider 模式下跳过白名单）
+        if not self.AI_LLM_PROVIDERS_JSON.strip():
+            default_provider = self._default_provider_name or "ark"
+            model = providers[default_provider].get("model", "")
+            if model and model not in self.ai_llm_allowed_model_list:
+                raise ValueError(
+                    f"Provider {default_provider!r} 的 model={model!r} 不在 "
+                    f"AI_LLM_ALLOWED_MODELS 允许清单内"
+                )
 
         if self.AI_LLM_TIMEOUT_MS >= self.AI_LLM_TOTAL_BUDGET_MS:
             raise ValueError(
@@ -261,6 +304,57 @@ class Settings(BaseSettings):
             )
 
         return self
+
+    def _build_provider_specs(self) -> dict[str, dict[str, Any]]:
+        """构造 Provider 规格字典（多 Provider JSON > 旧单 Provider）。"""
+        # 多 Provider JSON 模式
+        if self.AI_LLM_PROVIDERS_JSON.strip():
+            try:
+                raw = json.loads(self.AI_LLM_PROVIDERS_JSON)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"AI_LLM_PROVIDERS_JSON 不是合法 JSON: {exc}") from exc
+            if not isinstance(raw, list) or not raw:
+                raise ValueError("AI_LLM_PROVIDERS_JSON 必须是非空数组")
+            result: dict[str, dict[str, Any]] = {}
+            for item in raw:
+                if not isinstance(item, dict):
+                    raise ValueError(f"AI_LLM_PROVIDERS_JSON 每项必须是 object: {item!r}")
+                name = str(item.get("name", "")).strip()
+                if not name:
+                    raise ValueError("AI_LLM_PROVIDERS_JSON 每项必须有 non-empty 'name'")
+                result[name] = {
+                    "api_key": str(item.get("api_key", "")),
+                    "base_url": str(item.get("base_url", "")).rstrip("/"),
+                    "model": str(item.get("model", "")),
+                    "thinking_disabled": bool(item.get("thinking_disabled", False)),
+                }
+            return result
+
+        # 旧单 Provider 模式（向后兼容）
+        if self.ARK_API_KEY.strip():
+            return {
+                "ark": {
+                    "api_key": self.ARK_API_KEY,
+                    "base_url": self.AI_LLM_BASE_URL.rstrip("/"),
+                    "model": self.AI_LLM_MODEL,
+                    "thinking_disabled": True,  # 旧配置默认是豆包，关闭 thinking
+                }
+            }
+
+        return {}
+
+    @property
+    def llm_providers(self) -> dict[str, dict[str, Any]]:
+        """Provider 规格字典（name → spec），给 factory.py 用。"""
+        return self._build_provider_specs()
+
+    @property
+    def _default_provider_name(self) -> str:
+        """默认 Provider 名（供 factory 和内部校验使用）。"""
+        if self.AI_LLM_PROVIDER.strip():
+            return self.AI_LLM_PROVIDER.strip()
+        # 旧配置未指定 AI_LLM_PROVIDER 时默认 "ark"
+        return "ark"
 
     @property
     def is_production(self) -> bool:

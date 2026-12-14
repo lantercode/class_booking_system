@@ -1,12 +1,17 @@
-"""火山方舟（Volcengine Ark）OpenAI 兼容 Provider。
+"""OpenAI 兼容协议 Provider。
+
+所有实现 OpenAI Chat Completions 协议的服务（火山方舟、DeepSeek、SiliconFlow、
+本地 Ollama 等）都走这个 Provider。差异只在构造参数（api_key / base_url / model
+以及可选的 thinking_disabled 开关）。
 
 唯一外部 HTTP 调用点：
   - ``POST {base_url}/chat/completions``，非流式；
-  - 固定关闭深度思考（``thinking={"type": "disabled"}``），不提供开关；
+  - ``thinking_disabled`` 为 True 时向 payload 注入
+    ``thinking={"type": "disabled"}``（方舟豆包专用，其他模型忽略此开关）；
   - 状态码映射为统一异常族，退避重试仅针对超时 / 限流 / 5xx。
 
 安全约束：
-  - 日志只记录 model / 耗时 / token / 工具调用数 / 重试次数；
+  - 日志只记录 provider 名 / model / 耗时 / token / 工具调用数 / 重试次数；
   - 禁止记录 messages、tools 内容与 API Key；
   - 异常 message 使用固定中文文案，不透传上游响应原文。
 """
@@ -35,30 +40,36 @@ from app.ai.llm.base import (
 
 logger = logging.getLogger(__name__)
 
-# 关闭深度思考后 TTFT 从 ~13s 降到 ~0.6s（实测），必须显式传参，不允许配置放开
-_THINKING_DISABLED = {"type": "disabled"}
 _DEFAULT_TEMPERATURE = 0.3
 
 
-class ArkProvider(LLMProvider):
-    """方舟 Chat Completions Provider（httpx 直连，不依赖官方 SDK）。"""
+class OpenAICompatProvider(LLMProvider):
+    """OpenAI Chat Completions 协议 Provider（httpx 直连，不依赖官方 SDK）。
+
+    可配置参数：
+      - thinking_disabled: 是否关闭深度思考（方舟豆包有效，其他模型忽略）。
+    """
 
     def __init__(
         self,
         *,
+        provider_name: str = "default",
         api_key: str,
         base_url: str,
         model: str,
         timeout_ms: int,
         max_retries: int,
         max_tokens: int,
+        thinking_disabled: bool = False,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
+        self._provider_name = provider_name
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
         self._model = model
         self._max_retries = max(0, max_retries)
         self._max_tokens = max_tokens
+        self._thinking_disabled = thinking_disabled
         self._client = httpx.AsyncClient(
             timeout=httpx.Timeout(timeout_ms / 1000),
             transport=transport,
@@ -81,8 +92,11 @@ class ArkProvider(LLMProvider):
             "temperature": _DEFAULT_TEMPERATURE,
             "max_tokens": self._max_tokens,
             "stream": False,
-            "thinking": dict(_THINKING_DISABLED),
         }
+        # 仅方舟豆包需要显式关闭深度思考（TTFT 从 ~13s 降到 ~0.6s，实测）
+        if self._thinking_disabled:
+            payload["thinking"] = {"type": "disabled"}
+
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = tool_choice or "auto"
@@ -106,8 +120,9 @@ class ArkProvider(LLMProvider):
                 elapsed_ms = (time.perf_counter() - started) * 1000
                 if retry_count >= self._max_retries:
                     logger.warning(
-                        "[LLM] request_failed provider=ark model=%s error_type=%s "
+                        "[LLM] request_failed provider=%s model=%s error_type=%s "
                         "elapsed_ms=%.1f retry_count=%d",
+                        self._provider_name,
                         self._model,
                         type(exc).__name__,
                         elapsed_ms,
@@ -116,7 +131,8 @@ class ArkProvider(LLMProvider):
                     raise
                 retry_count += 1
                 logger.warning(
-                    "[LLM] retry provider=ark model=%s attempt=%d error_type=%s elapsed_ms=%.1f",
+                    "[LLM] retry provider=%s model=%s attempt=%d error_type=%s elapsed_ms=%.1f",
+                    self._provider_name,
                     self._model,
                     retry_count,
                     type(exc).__name__,
@@ -127,8 +143,9 @@ class ArkProvider(LLMProvider):
 
             elapsed_ms = (time.perf_counter() - started) * 1000
             logger.info(
-                "[LLM] request_ok provider=ark model=%s elapsed_ms=%.1f "
+                "[LLM] request_ok provider=%s model=%s elapsed_ms=%.1f "
                 "prompt_tokens=%s completion_tokens=%s tool_call_count=%d retry_count=%d",
+                self._provider_name,
                 self._model,
                 elapsed_ms,
                 result.prompt_tokens,
