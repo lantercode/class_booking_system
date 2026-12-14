@@ -1,7 +1,7 @@
 # 舞蹈预约系统（dance-saas / class\_booking\_system）
 
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen)](https://github.com/lantercode/class_booking_system/actions)
-[![Python](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
+[![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![Vue](https://img.shields.io/badge/vue-3.x-brightgreen.svg)](https://vuejs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com/)
 
@@ -56,7 +56,7 @@ class_booking_system/
 
 ## 快速开始
 
-前置：Python 3.13 + [uv](https://docs.astral.sh/uv/)、Node.js 18+ + pnpm 10、Docker。
+前置：Python 3.12+（见 `apps/api/pyproject.toml`） + [uv](https://docs.astral.sh/uv/)、Node.js 18+ + pnpm 10、Docker。
 
 ```bash
 # 1. 启动基础设施（PostgreSQL + Redis）

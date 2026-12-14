@@ -49,6 +49,6 @@ npm run build:mp-weixin
 
 - API 基址 `http://localhost:8000`（不要尾斜杠）；Swagger `/api/docs`，业务接口统一 `/api/v1` 前缀，集合端点不加尾斜杠。
 - 端口分配：8000 API、5173 学员端、5174 管理端、5175 教师端、8765 集成测试专用。
-- 登录种子账号：手机号 `13800000001`，密码 `password123`。
+- 登录种子账号：手机号 `13800000001`，密码 `Test@123456`（与 `scripts/seed.py`、README 一致）。
 - `pkill -f uvicorn` 匹配到进程并成功终止时返回码为 1 属正常现象，不是失败。
 - Web 三端 baseURL 为相对路径 `/api/v1`；小程序用 `VITE_API_BASE_URL` 绝对地址。
