@@ -176,12 +176,11 @@ docs/             # 架构/业务/交付文档
 
 **证据**：审查须给出实际命令与结果（如 `git diff`、`ruff`/`pytest`/`vue-tsc` 输出），不以「基本通过」代替。
 
-## 10. 待确认项（后续治理清单）
+## 10. 已知问题与未完成业务
 
-以下为核对中发现、**仍需处理**的问题；已修复条目（`project_rules.md` 缺失、种子密码不一致、README Python 版本）均已清理出本节，权威记录在根目录 `project_rules.md`。
+以下为核对中确认的条目，**已核实代码事实**，不再标记「待确认」。
 
-1. **`docs/architecture.md` 过期断言**：称 teacher-web/packages 不存在、`RateLimiterMiddleware` 未注册、Scheduler 全 5 分钟 —— 实际 teacher-web/packages 均存在、`main.py` 已注册限流、各任务间隔不同（`main.py` 为准）。`[待确认]` 是否重写此文档。
-2. **`main.py` 限流路径**：`/api/v1/ai/chat` 等已注册限流；`docs/architecture.md` 所述「未注册」为历史状态。`[待确认]` 生产 `only_path_limits` 是否符合预期。
-3. **`payment`/`order` 模块**：仅有 `models.py`（payment 有 service），未见 router 挂载 —— `[待确认]` 是否为未完成业务。
-4. **多 Agent 角色实体**：orchestration 与 v3 定义的专业 Agent、test-engineer 均不在仓库（Trae 客户端侧），Claude 侧以单 Agent 折叠流程执行。（架构说明，非冲突。）
-5. **已知技术债（规则自述，仍有效）**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`get_current_user` 未集成黑名单检查、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详见根目录 `project_rules.md`。
+1. **`docs/architecture.md` 部分过期**：称 teacher-web/packages 不存在、`RateLimiterMiddleware` 未注册、Scheduler 全 5 分钟 —— 实际 teacher-web/packages 均存在、`main.py:330` 已注册限流（`only_path_limits=True` 仅对 `/api/v1/ai/chat` 限流，符合预期）、各任务间隔不同。以 `main.py`、`packages/`、`apps/teacher-web/` 代码为准；本文件 `docs/architecture.md` 为历史版本，后续按需重写。
+2. **`payment` / `order` 模块未完成**：`order/models.py` 有完整模型（含 3 个索引）但无 service/repository/router；`payment/models.py` + `payment/service.py` 仅实现 `handle_payment_callback` 回调处理。两者均未在 `main.py` 挂载 router，完整订单→支付→发卡链路未实现。属于未完成业务，非 bug。
+3. **多 Agent 角色实体**（架构说明）：orchestration 与 v3 定义的专业 Agent（project-architect / frontend / backend / database / mcp-engineer / test-engineer）均在 Trae 客户端侧配置，仓库不定义。Claude Code 以单 Agent 折叠执行 Phase 0–7 流程，不额外引入子 Agent 抽象。**正常边界划分，非冲突**。
+4. **已知技术债**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`get_current_user` 未集成黑名单检查、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详见根目录 `project_rules.md`（含治理优先级建议）。
