@@ -34,17 +34,17 @@
 
 ---
 
-## 3. get_current_user 未集成黑名单检查
+## 3. ~~get_current_user 未集成黑名单检查~~ ✅ 已修复
 
-**位置**：`app.deps.auth.get_current_user`
+**状态**：已修复（2026-12-14 核实）
 
-**现状**：仅验签 + 解析 JWT 主体；**未**查 Redis `blacklist:{jti}`。
+**真实实现**：
+- `app.deps.auth.get_current_user` 第 59 行已调 `await is_token_blacklisted(token, redis_client)`
+- `app.core.security` 提供 `add_token_to_blacklist` + `is_token_blacklisted` 完整实现
+- `ENABLE_TOKEN_BLACKLIST` 配置默认 `True`（`apps/api/src/app/core/config.py:135`）
+- `auth/service.py` 登出 + refresh 轮换均调黑名单写入；ASR/WebSocket、Notify/SSE 握手均调黑名单校验
 
-**风险**：用户登出后旧 token 在 TTL 内仍可使用，刷新令牌轮换期间 jti 黑名单不生效。
-
-**规则立场**：新增认证逻辑必须理解此缺陷，登出/轮换的黑名单验证不应依赖 `get_current_user` 之外的旁路。
-
-**后续治理**：在 `get_current_user` 内加 Redis 黑名单查询。
+**教训**：原规则内联描述与真实代码脱节，需以 `auth.py` 第 59 行 + `security.py:139` 为准。本条不再是技术债。
 
 ---
 
