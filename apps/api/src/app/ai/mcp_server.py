@@ -40,7 +40,7 @@ import re
 from contextlib import contextmanager
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastmcp import FastMCP
@@ -226,6 +226,12 @@ _GET_MY_BALANCE_PARAMETERS: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+_MY_CARDS_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": False,
+}
+
 _CREATE_BOOKING_PARAMETERS: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -322,6 +328,15 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         description="查询当前用户的课时余额",
         parameters=_GET_MY_BALANCE_PARAMETERS,
     ),
+    "get_my_cards": ToolSpec(
+        "get_my_cards",
+        "get_my_cards",
+        _READ_ROLES,
+        False,
+        frozenset(),
+        description="查询当前用户本人的会员卡列表（次卡课时、期限卡有效期），只返回本人数据",
+        parameters=_MY_CARDS_PARAMETERS,
+    ),
     "create_booking": ToolSpec(
         "create_booking",
         "create_booking",
@@ -346,7 +361,10 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         frozenset({"teacher", "admin", "super_admin"}),
         False,
         frozenset({"days", "credits_threshold", "limit"}),
-        description="查询即将到期或剩余课时不足的会员卡，用于续费提醒",
+        description=(
+            "查询全机构即将到期或剩余课时不足的会员卡（含其他学员姓名），"
+            "仅供管理员做续费提醒；不可用于回答「我的会员卡/我的年卡」等本人自查询"
+        ),
         parameters=_QUERY_EXPIRING_CARDS_PARAMETERS,
     ),
 }
@@ -754,10 +772,54 @@ async def get_my_balance(
             student_id=ctx.user_id,
             tenant_id=ctx.tenant_id,
         )
-        return (
-            f"您的课时余额：\n总购买：{balance['total']} 课时\n"
+        text = (
+            f"您的课时余额（仅统计次卡）：\n总购买：{balance['total']} 课时\n"
             f"已消耗：{balance['used']} 课时\n剩余：{balance['remaining']} 课时"
         )
+        unlimited = int(balance.get("unlimited_count") or 0)
+        if unlimited:
+            text += f"\n另有 {unlimited} 张期限卡（不限次数），可用「我的会员卡」查看有效期"
+        return text
+
+
+@mcp.tool(name="get_my_cards", exclude_args=["user_id", "tenant_id"])
+async def get_my_cards(
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+) -> str:
+    """查询当前用户本人的有效会员卡（含次卡课时与期限卡有效期）。"""
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db, spec=TOOL_SPECS["get_my_cards"], user_id=user_id, tenant_id=tenant_id
+        )
+
+        cards = await MembershipCardService().list_my_active_cards(
+            db, student_id=ctx.user_id, tenant_id=ctx.tenant_id
+        )
+        if not cards:
+            return "您当前没有有效期内的会员卡"
+
+        now = datetime.now(UTC)
+        lines = [f"您当前有 {len(cards)} 张有效会员卡："]
+        for card in cards:
+            parts = [_safe_cell(card.get("product_name"), default="会员卡")]
+            card_no = _safe_cell(card.get("card_no"), default="")
+            if card_no:
+                parts.append(f"卡号 {card_no}")
+            remaining = card.get("remaining_credits")
+            if remaining is None:
+                parts.append("不限次数")
+            else:
+                parts.append(f"剩余 {remaining} 课时")
+            expire_at = card.get("expire_at")
+            if expire_at is not None:
+                cmp_now = now if expire_at.tzinfo else now.replace(tzinfo=None)
+                days_left = max((expire_at - cmp_now).days, 0)
+                parts.append(
+                    f"有效期至 {expire_at.strftime('%Y-%m-%d')}（剩 {days_left} 天）"
+                )
+            lines.append("- " + " · ".join(parts))
+        return "\n".join(lines)
 
 
 # ============================================================

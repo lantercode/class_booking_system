@@ -28,6 +28,7 @@ MCP_ENTRYPOINTS = (
     "query_schedules",
     "get_my_bookings",
     "get_my_balance",
+    "get_my_cards",
     "create_booking",
     "cancel_booking",
     "query_expiring_cards",

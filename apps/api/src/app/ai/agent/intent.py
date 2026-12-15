@@ -24,6 +24,9 @@ class IntentRecognizer:
     # "可以预约"是查询意图，放在 query_schedules 中。
     INTENTS = [
         ("cancel_booking", ["取消", "退课", "退订", "不去了", "取消预约"]),
+        ("get_my_cards", [
+            "我的会员卡", "我的卡", "年卡", "期限卡", "次卡", "我有几张卡", "卡列表",
+        ]),
         ("get_my_balance", [
             "余额", "还剩多少", "剩多少", "课时余额", "还有多少课", "剩余课时",
             "还有多少课时", "多少课时", "多少节课",
@@ -45,6 +48,7 @@ class IntentRecognizer:
     # 意图描述与示例（供 GET /api/v1/ai/intents 调试接口对外枚举）
     INTENT_DESCRIPTIONS = {
         "cancel_booking": "取消已有预约",
+        "get_my_cards": "查询当前用户本人的会员卡（次卡/期限卡）",
         "get_my_balance": "查询当前用户的课时余额",
         "get_my_bookings": "查询当前用户的预约记录",
         "create_booking": "预约指定排期的课程",
@@ -55,6 +59,7 @@ class IntentRecognizer:
 
     INTENT_EXAMPLES = {
         "cancel_booking": ["取消预约 1001", "我不想去了，帮我退课"],
+        "get_my_cards": ["我的会员卡有哪些", "查一下我的年卡"],
         "get_my_balance": ["我的课时余额还剩多少", "我还有多少节课"],
         "get_my_bookings": ["我的预约记录", "我这周报了什么课"],
         "create_booking": ["帮我预约明天的瑜伽课", "我要约一节街舞"],

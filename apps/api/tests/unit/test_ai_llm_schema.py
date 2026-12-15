@@ -14,6 +14,7 @@ _READ_TOOL_NAMES = {
     "query_schedules",
     "get_my_bookings",
     "get_my_balance",
+    "get_my_cards",
     "query_expiring_cards",
 }
 _STUDENT_READ_TOOL_NAMES = {
@@ -21,6 +22,7 @@ _STUDENT_READ_TOOL_NAMES = {
     "query_schedules",
     "get_my_bookings",
     "get_my_balance",
+    "get_my_cards",
 }
 _WRITE_TOOL_NAMES = {"create_booking", "cancel_booking"}
 
@@ -65,7 +67,13 @@ def test_student_sees_four_readonly_tools():
 
 
 def test_teacher_and_admin_have_no_balance_tool():
-    expected = {"query_courses", "query_schedules", "get_my_bookings", "query_expiring_cards"}
+    expected = {
+        "query_courses",
+        "query_schedules",
+        "get_my_bookings",
+        "get_my_cards",
+        "query_expiring_cards",
+    }
     assert allowed_tool_names({"teacher"}, readonly_only=True) == expected
     assert allowed_tool_names({"admin"}, readonly_only=True) == expected
     assert allowed_tool_names({"super_admin"}, readonly_only=True) == expected

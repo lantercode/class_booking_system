@@ -220,7 +220,29 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
         row = result.one()
         total = int(row.total)
         used = int(row.used)
-        return {"total": total, "used": used, "remaining": max(total - used, 0)}
+
+        # 期限卡（不限次数）以 total_credits IS NULL 表示：SUM 会跳过 NULL，
+        # 若只做上面的聚合，余额口径会退化成「只统计次卡」。这里单独计数，
+        # 由调用方明示「另有 N 张期限卡」，避免用户以为自己的年卡不存在。
+        unlimited_result = await db.execute(
+            select(func.count())
+            .select_from(MembershipCard)
+            .where(
+                MembershipCard.student_id == student_id,
+                MembershipCard.tenant_id == tenant_id,
+                MembershipCard.status == CardStatus.ACTIVE.value,
+                MembershipCard.total_credits.is_(None),
+                MembershipCard.expire_at.is_(None)
+                | (MembershipCard.expire_at >= datetime.now(UTC)),
+            )
+        )
+        unlimited_count = int(unlimited_result.scalar() or 0)
+        return {
+            "total": total,
+            "used": used,
+            "remaining": max(total - used, 0),
+            "unlimited_count": unlimited_count,
+        }
 
     async def get_active_cards_by_student(
         self,

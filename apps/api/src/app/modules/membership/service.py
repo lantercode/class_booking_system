@@ -1307,6 +1307,36 @@ class MembershipCardService:
         """
         return await self.card_repo.get_balance_by_student(db, student_id, tenant_id)
 
+    async def list_my_active_cards(
+        self,
+        db: AsyncSession,
+        *,
+        student_id: int,
+        tenant_id: int,
+    ) -> list[dict]:
+        """查询学员本人当前有效的会员卡（自查询专用）。
+
+        与 ``list_renewal_alerts`` 的区别：本方法只返回 ``student_id`` 本人的卡，
+        且显式按 tenant_id 二次过滤，绝不返回其他学员的数据。
+        """
+        result = await self.list_cards(
+            db, tenant_id, student_id=student_id, page=1, page_size=50
+        )
+        now = datetime.now(UTC)
+        cards: list[dict] = []
+        for card in result.get("items", []):
+            if card.get("tenant_id") != tenant_id:
+                continue
+            if card.get("status") != CardStatus.ACTIVE.value:
+                continue
+            expire_at = card.get("expire_at")
+            if expire_at is not None:
+                cmp_now = now if expire_at.tzinfo else now.replace(tzinfo=None)
+                if expire_at < cmp_now:
+                    continue
+            cards.append(card)
+        return cards
+
     async def list_transactions(
         self,
         db: AsyncSession,

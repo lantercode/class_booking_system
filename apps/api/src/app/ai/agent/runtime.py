@@ -46,6 +46,7 @@ INTENT_TOOL_MAP: dict[str, tuple[str, ...]] = {
     "query_schedules": ("query_schedules",),
     "get_my_bookings": ("get_my_bookings",),
     "get_my_balance": ("get_my_balance",),
+    "get_my_cards": ("get_my_cards",),
     "create_booking": ("query_schedules", "create_booking"),
     "cancel_booking": ("cancel_booking",),
 }
@@ -560,6 +561,15 @@ class AgentRuntime:
                     {},
                 )
                 return self._handle_outcome(trace, outcome, self._format_balance)
+
+            elif intent_name == "get_my_cards":
+                outcome = await self._call_tool(
+                    trace,
+                    "tool_get_my_cards",
+                    "get_my_cards",
+                    {},
+                )
+                return self._handle_outcome(trace, outcome)
 
             elif intent_name == "card_rule":
                 return (
