@@ -10,6 +10,7 @@ AI Agent System Prompt
 
 from collections.abc import Iterable
 from datetime import datetime
+# zoneinfo 是 Python 3.11 新增的库，用于处理时区信息
 from zoneinfo import ZoneInfo
 
 SYSTEM_PROMPT = """你是舞蹈机构的 AI 课程助手。
@@ -143,6 +144,8 @@ def build_llm_messages(
         {"role": "system", "content": _llm_runtime_context(current)},
     ]
 
+    # extend()：在列表末尾添加多个元素，不返回新列表
+    # 这里用于添加裁剪后的历史消息
     messages.extend(
         _trim_history(
             history,

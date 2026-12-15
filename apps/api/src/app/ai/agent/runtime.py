@@ -285,6 +285,7 @@ class AgentRuntime:
     async def _llm_history(self, session_id: str, user_input: str) -> list[dict[str, str]]:
         """取全部已存消息（调用方已先写入当前用户消息，需要剔除）；裁剪由 prompts 负责。"""
         raw = await self.session.get_history(session_id)
+        # raw[-1] 是最后一个元素，即当前用户消息
         if raw and raw[-1].get("role") == "user" and raw[-1].get("content") == user_input:
             raw = raw[:-1]
 
