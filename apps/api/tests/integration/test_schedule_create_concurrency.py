@@ -30,6 +30,7 @@ F4.5 排期创建并发安全 - 集成测试
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, func, select
@@ -61,7 +62,11 @@ BASE_DAY = datetime(2099, 6, 1, 10, 0, tzinfo=UTC)
 
 @pytest.fixture(scope="session")
 async def shared_data():
-    """session-scoped：解析种子 tenant/teacher + 任一既有 course_id，返回纯数据 dict。"""
+    """session-scoped：解析种子 tenant/teacher，并创建测试专用课程。
+
+    种子数据（tests/conftest.py）只初始化租户、角色与用户，不含课程，
+    因此这里自建课程并在 teardown 清理，避免依赖其他测试的残留数据。
+    """
     settings = get_settings()
     engine = create_async_engine(
         settings.DATABASE_URL, echo=False, pool_size=3, max_overflow=5, pool_pre_ping=True
@@ -75,16 +80,19 @@ async def shared_data():
         teacher_id = (
             await session.execute(select(User).where(User.phone == SEED_TEACHER_PHONE))
         ).scalar_one().id
-        course_id = (
-            await session.execute(
-                select(Course.id).where(Course.tenant_id == tenant_id).limit(1)
-            )
-        ).scalar_one()
+        course = Course(
+            tenant_id=tenant_id,
+            name=f"排期并发测试课程 {uuid4().hex[:8]}",
+            duration_minutes=60,
+        )
+        session.add(course)
+        await session.commit()
+        course_id = course.id
 
     data = {"tenant_id": tenant_id, "teacher_id": teacher_id, "course_id": course_id}
     yield data
 
-    # 兜底清理：capacity=78 的测试排期
+    # 兜底清理：本课程下的测试排期 + 本 fixture 创建的课程
     async with session_factory() as session:
         set_tenant_id(data["tenant_id"])
         await session.execute(
@@ -93,6 +101,10 @@ async def shared_data():
                 CourseSchedule.capacity == TEST_CAPACITY,
             )
         )
+        await session.execute(
+            delete(CourseSchedule).where(CourseSchedule.course_id == course_id)
+        )
+        await session.execute(delete(Course).where(Course.id == course_id))
         await session.commit()
     await engine.dispose()
 

@@ -17,6 +17,7 @@ asyncio.gather 并发执行 increment_booked_count + commit。
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, select
@@ -37,7 +38,11 @@ BASE_DAY = datetime(2099, 9, 1, 10, 0, tzinfo=UTC)
 
 @pytest.fixture(scope="session")
 async def shared_data():
-    """session 级：解析种子 tenant/teacher/course，返回纯数据 dict。"""
+    """session 级：解析种子 tenant/teacher，并创建测试专用课程。
+
+    种子数据（tests/conftest.py）只初始化租户、角色与用户，不含课程，
+    因此这里自建课程并在 teardown 清理，避免依赖其他测试的残留数据。
+    """
     settings = get_settings()
     engine = create_async_engine(
         settings.DATABASE_URL, echo=False, pool_size=3, max_overflow=5, pool_pre_ping=True
@@ -50,12 +55,25 @@ async def shared_data():
         teacher_id = (
             await session.execute(select(User).where(User.phone == SEED_TEACHER_PHONE))
         ).scalar_one().id
-        course_id = (
-            await session.execute(
-                select(Course.id).where(Course.tenant_id == tenant_id).limit(1)
-            )
-        ).scalar_one()
-    yield {"tenant_id": tenant_id, "teacher_id": teacher_id, "course_id": course_id}
+        course = Course(
+            tenant_id=tenant_id,
+            name=f"C-2 并发测试课程 {uuid4().hex[:8]}",
+            duration_minutes=60,
+        )
+        session.add(course)
+        await session.commit()
+        course_id = course.id
+    data = {"tenant_id": tenant_id, "teacher_id": teacher_id, "course_id": course_id}
+    yield data
+
+    # 兜底清理：测试排期 + 本 fixture 创建的课程
+    async with session_factory() as session:
+        set_tenant_id(tenant_id)
+        await session.execute(
+            delete(CourseSchedule).where(CourseSchedule.course_id == course_id)
+        )
+        await session.execute(delete(Course).where(Course.id == course_id))
+        await session.commit()
     await engine.dispose()
 
 
