@@ -13,6 +13,7 @@ import json
 import logging
 import time
 import uuid
+from typing import Any
 
 from app.ai.agent.action_token import issue_action_token
 from app.ai.agent.intent import IntentRecognizer
@@ -81,8 +82,8 @@ class AgentRuntime:
     def __init__(
         self,
         redis_client=None,
-        user_id: int = None,
-        tenant_id: int = None,
+        user_id: int | None = None,
+        tenant_id: int | None = None,
         role_id: int | None = None,
         recorder: ToolExecutionRecorder | None = None,
     ):
@@ -517,7 +518,7 @@ class AgentRuntime:
                 op_label = "激活" if op == "activate" else ("解冻" if op == "unfreeze" else op)
                 async with SessionLocal() as db:
                     card = await MembershipCardService().get_card_for_requester(
-                        db, int(cid), int(self.tenant_id), int(self.user_id)
+                        db, int(cid), int(self.tenant_id or 0), int(self.user_id or 0)
                     )
                     name = getattr(card, "product_name", None) or "会员卡"
                 return {
@@ -716,7 +717,7 @@ class AgentRuntime:
         for s in schedules:
             items.append(
                 {
-                    "schedule_id": int(s.get("id")),
+                    "schedule_id": int(s.get("id") or 0),
                     "course_name": str(s.get("course_name") or "课程"),
                     "start_at": str(s.get("date", "")),
                     "end_at": str(s.get("time", "")),
@@ -733,7 +734,7 @@ class AgentRuntime:
             "type": "schedule_list",
             "items": [
                 {
-                    "schedule_id": int(data.get("schedule_id")),
+                    "schedule_id": int(data.get("schedule_id") or 0),
                     "course_name": str(data.get("course_name") or "课程"),
                     "start_at": str(data.get("start_at") or ""),
                     "end_at": str(data.get("end_at") or ""),
@@ -750,7 +751,7 @@ class AgentRuntime:
             "type": "booking_list",
             "items": [
                 {
-                    "booking_id": int(b.get("booking_id")),
+                    "booking_id": int(b.get("booking_id") or 0),
                     "course_name": str(b.get("course_name") or "课程"),
                     "start_at": str(b.get("start_at") or ""),
                     "status": str(b.get("status") or ""),
@@ -774,7 +775,7 @@ class AgentRuntime:
             subtitle_parts.append(f"¥{price}")
             block_items.append(
                 {
-                    "course_id": int(c.get("course_id")),
+                    "course_id": int(c.get("course_id") or 0),
                     "title": name,
                     "subtitle": "  ".join(subtitle_parts),
                     "name": name,
@@ -792,7 +793,7 @@ class AgentRuntime:
             "type": "card_list",
             "items": [
                 {
-                    "card_id": int(c.get("card_id")),
+                    "card_id": int(c.get("card_id") or 0),
                     "card_name": str(c.get("card_name") or "会员卡"),
                     "remaining_credits": c.get("remaining_credits"),
                     "expire_at": c.get("expire_at"),
@@ -806,7 +807,7 @@ class AgentRuntime:
     def _build_card_recommendation_block(data: dict) -> dict:
         return {
             "type": "card_recommendation",
-            "card_id": int(data.get("card_id")),
+            "card_id": int(data.get("card_id") or 0),
             "card_name": str(data.get("card_name") or "会员卡"),
             "remaining_credits": data.get("remaining_credits"),
             "expire_at": data.get("expire_at"),
@@ -1179,8 +1180,8 @@ class AgentRuntime:
             new_schedule_id = self.intent._extract_booking_id(user_input)
             if new_schedule_id is None:
                 return f"请回复有效的目标排期 ID（将把预约 #{booking_id} 改到该排期）"
-            payload = {
-                "booking_id": int(booking_id),
+            payload: dict[str, Any] = {
+                "booking_id": int(booking_id or 0),
                 "new_schedule_id": int(new_schedule_id),
             }
             display = await self._build_display("reschedule_booking", payload)
@@ -1227,9 +1228,12 @@ class AgentRuntime:
 
         elif state["action"] == "confirming_write":
             action_name = state.get("action_name")
-            payload = state.get("payload")
-            spec = TOOL_SPECS.get(action_name) if isinstance(action_name, str) else None
-            if spec is None or not spec.is_write or not isinstance(payload, dict):
+            confirm_payload = state.get("payload")
+            if not isinstance(action_name, str) or not isinstance(confirm_payload, dict):
+                await self.session.clear_state(session_id)
+                return "状态异常，请重新开始"
+            spec = TOOL_SPECS.get(action_name)
+            if spec is None or not spec.is_write:
                 await self.session.clear_state(session_id)
                 return "状态异常，请重新开始"
 
@@ -1239,7 +1243,7 @@ class AgentRuntime:
                         trace,
                         f"tool_{action_name}_confirmed",
                         action_name,
-                        payload,
+                        confirm_payload,
                     )
 
                     if not outcome.ok:
@@ -1264,7 +1268,7 @@ class AgentRuntime:
                     if action_name == "create_booking":
                         return (
                             f"预约成功！\n\n"
-                            f"课程：{state.get('summary') or payload.get('schedule_id')}\n"
+                            f"课程：{state.get('summary') or confirm_payload.get('schedule_id')}\n"
                             f"详情：{outcome.text}\n\n"
                             f"请准时参加，如需取消请提前 2 小时告知。"
                         )

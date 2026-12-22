@@ -2,9 +2,9 @@ from contextvars import ContextVar
 
 from app.core.exceptions import TenantContextException
 
-tenant_id = ContextVar("tenant_id", default=None)
-user_id = ContextVar("user_id", default=None)
-role_id = ContextVar("role_id", default=None)
+tenant_id: ContextVar[int | None] = ContextVar("tenant_id", default=None)
+user_id: ContextVar[int | None] = ContextVar("user_id", default=None)
+role_id: ContextVar[str | None] = ContextVar("role_id", default=None)
 # T-1：当前执行流是否已处于"必须携带租户"的作用域。
 # 由 middleware（已解析租户的 HTTP 请求）与认证依赖置位，用于让
 # tenant_query.py 只在该作用域内 fail-closed，避免登录/启动期/裸 SQL 误伤。
@@ -31,7 +31,7 @@ def get_user_id() -> int | None:
     return user_id.get()
 
 
-def get_role_id() -> int | None:
+def get_role_id() -> str | None:
     """
     获取当前角色 ID
 
@@ -77,7 +77,7 @@ def require_tenant_id() -> int:
     return tid
 
 
-def set_user_id(value: int) -> None:
+def set_user_id(value: int | None) -> None:
     """
     设置当前用户 ID
 
@@ -87,7 +87,7 @@ def set_user_id(value: int) -> None:
     user_id.set(value)
 
 
-def set_role_id(value: str) -> None:
+def set_role_id(value: str | None) -> None:
     """
     设置当前角色 ID
 

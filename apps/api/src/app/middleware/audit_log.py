@@ -123,6 +123,9 @@ class AuditLogMiddleware:
             # 未认证请求（401/接口无鉴权）不记：没有可信 who，记了也无法追责
             return
         tenant_id = get_tenant_id()
+        if tenant_id is None:
+            # 无租户上下文（如公开接口）时无法归属审计记录，跳过
+            return
 
         try:
             await asyncio.wait_for(
@@ -137,7 +140,7 @@ class AuditLogMiddleware:
     async def _write(
         self,
         user_id: int,
-        tenant_id: int | None,
+        tenant_id: int,
         method: str,
         path: str,
         status_code: int,

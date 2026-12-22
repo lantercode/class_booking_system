@@ -750,6 +750,8 @@ def _require_input(spec: ToolSpec, arguments: dict[str, Any]) -> None:
         if value is None:
             continue
         expected = (properties.get(name) or {}).get("type")
+        if not isinstance(expected, str):
+            continue
         expected_py = _JSON_TYPE_TO_PY.get(expected)
         if expected_py is None:
             continue
@@ -956,8 +958,8 @@ async def query_courses_impl(
         lines = [f"共 {result.total} 门课程："]
         items: list[dict[str, Any]] = []
         for c in result.items:
-            cat_label = _COURSE_CATEGORY_LABELS.get(c.category, "未分类")
-            lvl_label = _COURSE_LEVEL_LABELS.get(c.level, "未知难度")
+            cat_label = _COURSE_CATEGORY_LABELS.get(c.category or "", "未分类")
+            lvl_label = _COURSE_LEVEL_LABELS.get(c.level or "", "未知难度")
             duration = c.duration_minutes or 0
             price = c.price or 0
             lines.append(
@@ -1229,7 +1231,7 @@ async def get_my_cards_impl(
             lines.append("- " + " · ".join(parts))
             items.append(
                 {
-                    "card_id": int(card.get("id")),
+                    "card_id": int(card.get("id") or 0),
                     "card_name": name,
                     "remaining_credits": remaining,
                     "expire_at": expire_at_str,

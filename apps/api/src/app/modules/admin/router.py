@@ -17,7 +17,7 @@
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, Path, Query
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -135,7 +135,7 @@ async def get_user(
 @require_permissions("user:update", "user:read", require_all=True)
 async def update_user(
     user_id: int = Path(..., description="用户ID"),
-    data: UserUpdate = ...,
+    data: UserUpdate = Body(...),
     db: AsyncSession = Depends(get_session),
     current_user: dict = Depends(get_current_user),
     redis_client=Depends(get_redis_client),

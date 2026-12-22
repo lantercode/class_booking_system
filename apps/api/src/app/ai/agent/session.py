@@ -30,7 +30,7 @@ class SessionManager:
       3. 一个用户可以有多个会话（比如"约课会话"、"查课会话"），互不干扰
     """
 
-    def __init__(self, redis_client=None, user_id: int = None):
+    def __init__(self, redis_client=None, user_id: int | None = None):
         self.redis = redis_client
         self.user_id = user_id
         self.max_history = 10

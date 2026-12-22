@@ -164,9 +164,9 @@ class IntentRecognizer:
                     return intent, 0.8
         return "unknown", 0.0
 
-    def _extract_params(self, text: str, intent: str) -> dict:
+    def _extract_params(self, text: str, intent: str) -> dict[str, Any]:
         """从文本中提取参数"""
-        params = {}
+        params: dict[str, Any] = {}
 
         if intent in ("query_courses", "query_schedules", "create_booking"):
             kw = self._extract_course_keyword(text)

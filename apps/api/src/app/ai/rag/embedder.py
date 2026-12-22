@@ -11,7 +11,7 @@ class Embedder:
     使用 OpenAI text-embedding-3-small 将文本转为 1536 维向量
     """
 
-    def __init__(self, api_key: str = None):
+    def __init__(self, api_key: str | None = None):
         self.api_key = api_key
         self.model = "text-embedding-3-small"
         self.dimension = 1536
