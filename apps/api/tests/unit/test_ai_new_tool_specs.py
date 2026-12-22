@@ -7,7 +7,7 @@
 """
 
 from app.ai.agent.tool_schema import validate_tool_specs
-from app.ai.mcp_server import TOOL_SPECS, _SELF_SERVICE_PERMISSIONS, _STUDENT_ONLY
+from app.ai.mcp_server import _SELF_SERVICE_PERMISSIONS, _STUDENT_ONLY, TOOL_SPECS
 
 NEW_TOOLS = [
     "reschedule_booking",

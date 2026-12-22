@@ -11,33 +11,33 @@
         class="welcome-section"
       >
         <view class="welcome-badge">
-          <AppIcon name="lightbulb" :size="40" :color="accentColor" />
-          <text class="welcome-text">您可以问我：</text>
+          <AppIcon name="lightbulb" :size="30" :color="accentColor" />
+          <text class="welcome-text">您可以问我</text>
         </view>
 
-        <!-- 快捷问题（对齐原型 P-M10：金色描边胶囊行） -->
-        <view
-          v-for="(item, idx) in quickActions"
-          :key="idx"
-          class="quick-action-card"
-          @tap="sendQuickMessage(item.text)"
-        >
-          <view class="card-icon-wrapper">
-            <AppIcon :name="item.icon" :size="32" :color="accentColor" />
-          </view>
-          <text class="card-text">{{ item.text }}</text>
-          <view class="card-arrow">
-            <AppIcon name="arrow-right" :size="32" :color="accentColor" />
+        <!-- 快捷问题：展示短标签，点击仍发送原始完整问题 -->
+        <view class="quick-action-grid">
+          <view
+            v-for="(item, idx) in quickActions"
+            :key="idx"
+            class="quick-action-card"
+            @tap="sendQuickMessage(item.text)"
+          >
+            <view class="card-icon-wrapper">
+              <AppIcon :name="item.icon" :size="32" :color="accentColor" />
+            </view>
+            <text class="card-text">{{ quickActionLabel(item.text) }}</text>
+            <view class="card-arrow">
+              <AppIcon name="arrow-right" :size="24" :color="accentColor" />
+            </view>
           </view>
         </view>
       </view>
 
-      <!-- 清空会话入口（对话进行中显示在消息区顶部，避开胶囊区） -->
-      <view
-        v-if="showClear && messages.length > 0"
-        class="clear-bar"
-      >
+      <view class="conversation-header">
+        <text class="conversation-title">当前对话</text>
         <view
+          v-if="showClear && messages.length > 0"
           class="clear-pill"
           :class="{ 'clear-disabled': isLoading }"
           @tap="clearHistory"
@@ -55,10 +55,11 @@
         class="message-wrapper"
         :class="msg.role"
       >
-        <view class="message-avatar" v-if="msg.role === 'assistant'">
-          <view class="avatar-circle">
-            <AppIcon name="ai-robot" :size="32" color="#fff" />
+        <view v-if="msg.role === 'assistant'" class="assistant-source">
+          <view class="assistant-source-icon">
+            <AppIcon name="ai-robot" :size="28" :color="accentColor" />
           </view>
+          <text class="assistant-source-text">AI 助手</text>
         </view>
         <view class="message-bubble" :class="{ error: msg.isError }">
           <view class="message-text">
@@ -113,10 +114,11 @@
 
       <!-- 加载中 -->
       <view v-if="isLoading" class="message-wrapper assistant">
-        <view class="message-avatar">
-          <view class="avatar-circle">
-            <AppIcon name="ai-robot" :size="32" color="#fff" />
+        <view class="assistant-source">
+          <view class="assistant-source-icon">
+            <AppIcon name="ai-robot" :size="28" :color="accentColor" />
           </view>
+          <text class="assistant-source-text">AI 助手</text>
         </view>
         <view class="message-bubble loading">
           <view class="loading-dots">
@@ -219,7 +221,7 @@
           v-if="inputMode === 'text'"
           class="chat-input"
           v-model="inputText"
-          placeholder="输入您的问题..."
+          placeholder="输入您的问题…"
           :maxlength="500"
           :adjust-position="true"
           :cursor-spacing="20"
@@ -321,7 +323,7 @@ const accentColor = computed(() =>
 );
 
 const clearColor = computed(() =>
-  props.theme === "champagne" ? "#8b7355" : "#667eea",
+  props.theme === "champagne" ? "#74675b" : "#667eea",
 );
 
 const messages = ref<Message[]>([]);
@@ -396,16 +398,25 @@ const showRecognizedActions = computed(
   () => !!recognizedText.value && !isRecording.value && !isTranscribing.value,
 );
 
-// 快捷问题（对齐原型 P-M10：单行问题文本 + 金色描边胶囊）
-// T-MA-08：优先使用后端返回的 suggestions，其次按本地状态生成，最终回退默认 4 条
+// 快捷问题：优先使用后端 suggestions，展示短标签但始终发送原始文本
 const latestSuggestions = ref<string[]>([]);
+
+const QUICK_ACTION_LABELS: Record<string, string> = {
+  我的会员卡有哪些: "我的会员卡",
+  我还剩多少课时: "剩余课时",
+  查看我的预约记录: "预约记录",
+  帮我查一下有哪些课程: "查询课程",
+};
+
+const quickActionLabel = (text: string): string =>
+  QUICK_ACTION_LABELS[text] || text;
 
 /** 默认快捷问题（最终回退） */
 const DEFAULT_QUICK_ACTIONS = [
-  { text: "帮我查一下有哪些课程", icon: "book" as const },
-  { text: "帮我约一节古典舞片段", icon: "calendar" as const },
-  { text: "我的课时余额还剩多少", icon: "wallet" as const },
+  { text: "我的会员卡有哪些", icon: "card" as const },
+  { text: "我还剩多少课时", icon: "wallet" as const },
   { text: "查看我的预约记录", icon: "clipboard" as const },
+  { text: "帮我查一下有哪些课程", icon: "book" as const },
 ];
 
 /** 对话已开始但无后端 suggestions 时的快捷问题（更偏后续追问） */
@@ -956,6 +967,7 @@ defineExpose({
   --ai-accent-bg: #f0f0ff;
   --ai-shadow-color: rgba(102, 126, 234, 0.4);
   --ai-msgs-bg: #f8f9fc;
+  --ai-messages-padding-x: 24rpx;
   --ai-text: #333333;
   --ai-badge-text: #333333;
   --ai-q-border: #e8e8f5;
@@ -963,30 +975,52 @@ defineExpose({
   --ai-clear-border: #d8dcf5;
   --ai-input-bg: #f8f9fc;
   --ai-input-border: transparent;
+  --ai-user-bg: var(--ai-grad);
+  --ai-user-radius: 20rpx 4rpx 20rpx 20rpx;
+  --ai-reply-border: transparent;
+  --ai-reply-radius: 4rpx 20rpx 20rpx 20rpx;
+  --ai-send-empty: #e8e8e8;
 
-  // 主题变量：champagne（学员端香槟金，对齐原型 P-M10 取值）
+  // 主题变量：champagne（学员端香槟金）
   &.theme-champagne {
     --ai-grad: linear-gradient(135deg, #c9a66b 0%, #d4b896 100%);
     --ai-accent: #c9a66b;
     --ai-accent-soft: rgba(201, 166, 107, 0.14);
     --ai-accent-bg: rgba(201, 166, 107, 0.16);
     --ai-shadow-color: rgba(201, 166, 107, 0.4);
-    // 原型 .ai-page 背景：浅米金渐变
-    --ai-msgs-bg: linear-gradient(180deg, #faf6f0 0%, #f5ede3 100%);
-    --ai-text: #3a2c1e;
-    --ai-badge-text: #8b7355;
-    --ai-q-border: #efe6d8;
-    --ai-q-text: #5a4a38;
-    --ai-clear-border: #e6dccd;
-    --ai-input-bg: #faf7f2;
-    --ai-input-border: #eee3d5;
+    --ai-msgs-bg: #f9f6f1;
+    --ai-messages-padding-x: 40rpx;
+    --ai-text: #30261f;
+    --ai-badge-text: #30261f;
+    --ai-q-border: #e9dfd1;
+    --ai-q-text: #74675b;
+    --ai-clear-border: #e9dfd1;
+    --ai-input-bg: #f9f5ef;
+    --ai-input-border: #e9dfd1;
+    --ai-user-bg: #62442e;
+    --ai-user-radius: 30rpx 10rpx 30rpx 30rpx;
+    --ai-reply-border: #e9dfd1;
+    --ai-reply-radius: 24rpx;
+    --ai-send-empty: #eee8e0;
+  }
+}
+
+.ai-chat-panel.theme-champagne .chat-messages .welcome-section .welcome-badge {
+  background: transparent;
+  padding: 0;
+  margin: 0 0 20rpx;
+  border-radius: 0;
+
+  .welcome-text {
+    font-size: 30rpx;
+    font-weight: 700;
   }
 }
 
 .chat-messages {
   flex: 1;
   min-height: 0;
-  padding: 24rpx 24rpx 12rpx;
+  padding: 24rpx var(--ai-messages-padding-x) 12rpx;
   background: var(--ai-msgs-bg);
   box-sizing: border-box;
 
@@ -1015,19 +1049,25 @@ defineExpose({
     }
   }
 
-  // 清空会话入口（消息区顶部，小字描边胶囊，避开右上角胶囊区）
-  .clear-bar {
+  .conversation-header {
     display: flex;
-    justify-content: center;
-    margin-bottom: 20rpx;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 32rpx;
+    padding: 24rpx 0 20rpx;
+    border-top: 1rpx solid var(--ai-q-border);
+
+    .conversation-title {
+      font-size: 28rpx;
+      font-weight: 600;
+      color: var(--ai-text);
+    }
 
     .clear-pill {
       display: inline-flex;
       align-items: center;
       gap: 8rpx;
-      padding: 8rpx 24rpx;
-      border-radius: 999rpx;
-      border: 1rpx solid var(--ai-clear-border);
+      padding: 8rpx 0 8rpx 16rpx;
       background: transparent;
 
       &:active {
@@ -1039,51 +1079,60 @@ defineExpose({
       }
 
       .clear-pill-text {
-        font-size: 22rpx;
-        color: var(--ai-badge-text);
+        font-size: 24rpx;
+        color: var(--ai-q-text);
       }
     }
   }
 
-  // 快捷问题：金色描边胶囊行（对齐原型 .ai-qcard）
-  .quick-action-card {
-    display: flex;
-    align-items: center;
+  .quick-action-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16rpx;
-    background: white;
-    border: 1rpx solid var(--ai-q-border);
-    padding: 20rpx 24rpx;
-    margin-bottom: 16rpx;
-    border-radius: 20rpx;
-    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
 
-    &:active {
-      transform: scale(0.98);
-      opacity: 0.85;
-    }
-
-    .card-icon-wrapper {
-      width: 52rpx;
-      height: 52rpx;
-      border-radius: 16rpx;
-      background: var(--ai-accent-bg);
+    .quick-action-card {
       display: flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .card-text {
-      flex: 1;
+      gap: 12rpx;
       min-width: 0;
-      font-size: 26rpx;
-      color: var(--ai-q-text);
-    }
+      background: #fff;
+      border: 1rpx solid var(--ai-q-border);
+      padding: 20rpx;
+      border-radius: 20rpx;
+      box-sizing: border-box;
 
-    .card-arrow {
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
+      &:active {
+        transform: scale(0.98);
+        opacity: 0.85;
+      }
+
+      .card-icon-wrapper {
+        width: 52rpx;
+        height: 52rpx;
+        border-radius: 16rpx;
+        background: var(--ai-accent-bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .card-text {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        font-size: 26rpx;
+        color: var(--ai-q-text);
+      }
+
+      .card-arrow {
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+      }
     }
   }
 
@@ -1097,43 +1146,51 @@ defineExpose({
       justify-content: flex-end;
 
       .message-bubble {
-        background: var(--ai-grad);
-        border-radius: 20rpx 4rpx 20rpx 20rpx;
+        background: var(--ai-user-bg);
+        border-radius: var(--ai-user-radius);
 
         .message-text {
-          color: white;
+          color: #fff;
         }
       }
     }
 
     &.assistant {
-      justify-content: flex-start;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12rpx;
 
-      .message-avatar {
+      .assistant-source {
+        display: flex;
+        align-items: center;
+        gap: 10rpx;
         flex-shrink: 0;
 
-        .avatar-circle {
-          width: 56rpx;
-          height: 56rpx;
-          border-radius: 50%;
-          background: var(--ai-grad);
+        .assistant-source-icon {
+          width: 44rpx;
+          height: 44rpx;
+          border-radius: 14rpx;
+          background: var(--ai-accent-bg);
           display: flex;
           align-items: center;
           justify-content: center;
-          box-shadow: 0 4rpx 12rpx var(--ai-shadow-color);
+        }
+
+        .assistant-source-text {
+          font-size: 24rpx;
+          line-height: 32rpx;
+          color: var(--ai-q-text);
         }
       }
 
       .message-bubble {
-        background: white;
-        border-radius: 4rpx 20rpx 20rpx 20rpx;
+        width: 100%;
+        max-width: 100%;
+        background: #fff;
+        border: 1rpx solid var(--ai-reply-border);
+        border-radius: var(--ai-reply-radius);
         box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
-      }
-
-      &.loading {
-        .message-bubble {
-          background: white;
-        }
+        box-sizing: border-box;
       }
     }
   }
@@ -1398,7 +1455,7 @@ defineExpose({
     width: 72rpx;
     height: 72rpx;
     border-radius: 50%;
-    background: #e8e8e8;
+    background: var(--ai-send-empty);
     display: flex;
     align-items: center;
     justify-content: center;
