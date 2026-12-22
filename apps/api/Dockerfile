@@ -23,12 +23,14 @@ WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
 
-# uv 使用清华 pypi 镜像；镜像源偶发抖动时默认 30s 超时 / 3 次重试容易失败，
-# 放宽超时与重试次数，避免 `caio` 这类小包偶发下载超时直接让整次构建失败。
-ENV UV_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
-    UV_HTTP_TIMEOUT=300 \
-    UV_HTTP_RETRIES=5
-RUN uv sync --frozen --no-dev
+# uv 依赖源改用阿里云 PyPI 镜像：服务器本身在阿里云，比清华源更快更稳
+# （清华源在本次部署中多次出现下载超时）；超时与重试保留兜底。
+# 缓存挂载：重建镜像时复用已下载的 wheel，避免每次部署重新拉取全部依赖。
+ENV UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple \
+    UV_HTTP_TIMEOUT=120 \
+    UV_HTTP_RETRIES=3
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev
 
 COPY . .
 

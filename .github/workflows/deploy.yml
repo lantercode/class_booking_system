@@ -33,11 +33,17 @@ jobs:
           host: ${{ secrets.ECS_HOST }}
           username: ${{ secrets.ECS_USER }}
           key: ${{ secrets.ECS_SSH_KEY }}
-          # 单机冷构建（pnpm install + 3 个前端 vue-tsc/vite + api 镜像）耗时较长，放宽到 60 分钟
-          command_timeout: 60m
+          # 单机冷构建（pnpm install + 前端 vue-tsc/vite + api 镜像 + 迁移）耗时较长，
+          # 放宽到 90 分钟；脚本内各阶段会打印耗时，便于定位究竟卡在哪一步
+          command_timeout: 90m
           script: |
             set -e
             cd /opt/dance-saas
+
+            # corepack 在非交互环境下不得等待下载确认；buildkit 用 plain 输出，保证 SSH 日志可读
+            export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+            export DOCKER_BUILDKIT=1
+            export BUILDKIT_PROGRESS=plain
 
             # 记录当前 Commit SHA（用于追溯生产环境版本）
             COMMIT_SHA=$(git rev-parse --short HEAD)
@@ -150,11 +156,15 @@ jobs:
               exit 1
             fi
             # 设置 CI=true 避免 pnpm 在非 TTY 环境下拒绝删除 modules 目录
+            T_INSTALL=$SECONDS
             CI=true pnpm install --frozen-lockfile
+            echo "⏱️ pnpm install 用时 $((SECONDS-T_INSTALL))s"
 
             # 构建 admin-web
+            T_WEB=$SECONDS
             cd apps/admin-web
             pnpm run build
+            echo "⏱️ admin-web 构建用时 $((SECONDS-T_WEB))s"
             mkdir -p /var/www/admin
             cp -r dist/* /var/www/admin/
             echo "✅ Frontend built and deployed"
@@ -194,9 +204,11 @@ jobs:
             #   3. 破坏性收缩必须拆到下一版本，等确认旧代码不再有实例后再单独发布。
 
             # 7.1 先构建新镜像（迁移与启动复用同一镜像）
+            T_BUILD=$SECONDS
             docker compose -f infra/docker/docker-compose.prod.yml \
               --env-file .env.prod \
               build api
+            echo "⏱️ api 镜像构建用时 $((SECONDS-T_BUILD))s"
 
             # 7.2 停掉旧 api，等迁移完成后再拉起（迁移窗口内不接流量）
             docker compose -f infra/docker/docker-compose.prod.yml \
@@ -205,10 +217,12 @@ jobs:
 
             # 7.3 用新镜像跑一次性迁移容器（--no-deps：postgres/redis 已在运行）
             #     用 `compose run` 而不是先起 api 再 docker exec：迁移期间没有新代码对外服务
+            T_MIGRATE=$SECONDS
             docker compose -f infra/docker/docker-compose.prod.yml \
               --env-file .env.prod \
               run --rm --no-deps api /app/.venv/bin/alembic upgrade head \
               || { echo "❌ 数据库迁移失败：api 保持停止状态，请修复迁移后重试部署"; exit 1; }
+            echo "⏱️ 数据库迁移用时 $((SECONDS-T_MIGRATE))s"
             echo "✅ Database migrated"
 
             # 7.4 迁移成功后再启动新 api（此时才对外服务）
