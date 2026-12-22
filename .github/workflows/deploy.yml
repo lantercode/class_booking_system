@@ -141,12 +141,27 @@ jobs:
                 || { echo "❌ 无法激活 pnpm@$PNPM_VERSION（corepack 需网络），请检查服务器 corepack/node"; exit 1; }
               echo "📦 pnpm $PNPM_VERSION activated"
             fi
+
+            # 兼容兜底：pnpm 11+ 依赖 node:sqlite，要求 Node ≥ 22.13；
+            # 服务器 Node 20.x 下 pnpm 会直接崩溃（ERR_UNKNOWN_BUILTIN_MODULE）。
+            # 此处实测 pnpm 是否可执行，不可执行时临时降级到 pnpm 10（lockfileVersion 9.0 通用）。
+            PNPM_CMD="pnpm"
+            if ! pnpm -v >/dev/null 2>&1; then
+              echo "⚠️ 当前 Node $(node -v) 无法运行 pnpm@$PNPM_VERSION（pnpm 11+ 需要 Node ≥ v22.13）"
+              echo "⚠️ 本次部署降级使用 pnpm@10.34.10，建议尽快把服务器 Node 升级到 v22.13+"
+              # pnpm 10 默认会按 packageManager 字段自动切换到 11.x，必须显式关闭
+              export npm_config_manage_package_manager_versions=false
+              npm install -g pnpm@10.34.10 --prefix "$HOME/.local/pnpm10" --silent \
+                || { echo "❌ 安装 pnpm@10.34.10 失败（npm 拉取需网络）"; exit 1; }
+              PNPM_CMD="$HOME/.local/pnpm10/bin/pnpm"
+              $PNPM_CMD -v || { echo "❌ pnpm 降级后仍不可用"; exit 1; }
+            fi
             # 设置 CI=true 避免 pnpm 在非 TTY 环境下拒绝删除 modules 目录
-            CI=true pnpm install --frozen-lockfile
+            CI=true $PNPM_CMD install --frozen-lockfile
 
             # 构建 admin-web
             cd apps/admin-web
-            pnpm run build
+            $PNPM_CMD run build
             mkdir -p /var/www/admin
             cp -r dist/* /var/www/admin/
             echo "✅ Frontend built and deployed"
