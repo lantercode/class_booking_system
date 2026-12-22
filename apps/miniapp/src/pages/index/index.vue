@@ -4,7 +4,7 @@
     <view class="bg-layer">
       <image
         class="bg-image"
-        src="/static/images/login-bg.png"
+        src="/static/images/login-bg.webp"
         mode="aspectFill"
       />
     </view>
@@ -40,7 +40,7 @@
             >
               <image
                 class="btn-bg"
-                src="/static/images/login-button.png"
+                src="/static/images/login-button.webp"
                 mode="scaleToFill"
               />
               <view class="btn-content">
@@ -59,7 +59,7 @@
             <button v-if="isLoading" class="loading-btn" disabled>
               <image
                 class="btn-bg"
-                src="/static/images/login-button.png"
+                src="/static/images/login-button.webp"
                 mode="scaleToFill"
               />
               <view class="btn-loading-content">
