@@ -147,7 +147,7 @@
 import { bookingApi, courseTypeApi, membershipApi, scheduleApi, tenantApi } from "@/api";
 import AppNavbar from "@/components/AppNavbar.vue";
 import HomeTabBar from "@/components/HomeTabBar.vue";
-import { iconSvgMap } from "@/static/icons/icon-map";
+import { iconSvgMap } from "@/utils/icon-map";
 import { checkLogin } from "@/utils/auth";
 import { registerNotifyRefresh } from "@/utils/notify-sync";
 import {

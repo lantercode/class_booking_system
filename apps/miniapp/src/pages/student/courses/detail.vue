@@ -15,7 +15,7 @@
       <!-- 无封面时使用与首页/课程列表一致的默认封面 -->
       <image
         v-else
-        src="/static/images/ballet-course-default.webp"
+        src="/static/images/ballet-course-default.jpg"
         mode="aspectFit"
         class="hero-image"
         style="object-fit: contain;"

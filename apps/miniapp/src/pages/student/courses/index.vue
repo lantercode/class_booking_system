@@ -165,7 +165,7 @@
                 <!-- 无封面时使用统一默认封面 -->
                 <image
                   v-else
-                  src="/static/images/ballet-course-default.webp"
+                  src="/static/images/ballet-course-default.jpg"
                   mode="aspectFit"
                   class="cover-image"
                 />

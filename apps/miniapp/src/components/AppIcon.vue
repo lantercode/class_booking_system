@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { iconSvgMap } from "@/static/icons/icon-map";
+import { iconSvgMap } from "@/utils/icon-map";
 import { computed } from "vue";
 
 interface Props {

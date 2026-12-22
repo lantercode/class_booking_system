@@ -49,7 +49,7 @@
           <image v-if="course.cover_url" :src="course.cover_url" mode="aspectFill" class="cover-image" />
           <image
             v-else
-            src="/static/images/ballet-course-default.webp"
+            src="/static/images/ballet-course-default.jpg"
             mode="aspectFit"
             class="cover-image"
           />
