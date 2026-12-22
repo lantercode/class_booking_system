@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from sqlalchemy import select
 
-from app.core.exceptions import BusinessException
+from app.core.exceptions import BusinessException, DanceSaasException
 from app.core.tenant_context import set_tenant_id
 from app.modules.booking.models import IdempotencyKey
 from app.modules.booking.schemas import BookingCreate
@@ -191,7 +191,7 @@ async def test_insufficient_credits_rejected_before_transaction(env):
     try:
         async with factory() as db:
             set_tenant_id(tenant_id)
-            with pytest.raises(BusinessException) as exc:
+            with pytest.raises(DanceSaasException) as exc:
                 await BookingService().create_booking(
                     db,
                     BookingCreate(

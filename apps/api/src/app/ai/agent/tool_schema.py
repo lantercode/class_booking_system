@@ -77,3 +77,17 @@ def validate_tool_specs() -> None:
             raise ValueError(
                 f"Tool {name} 的 parameters 不得包含身份字段: {', '.join(sorted(forbidden))}"
             )
+
+        # required_fields 必须与 JSON Schema 的 required 一致，否则模型契约与执行期校验会漂移
+        required_in_schema = set(parameters.get("required") or ())
+        if required_in_schema != set(spec.required_fields):
+            raise ValueError(
+                f"Tool {name} 的 required 与 required_fields 不一致："
+                f"schema={sorted(required_in_schema)}, required_fields="
+                f"{sorted(spec.required_fields)}"
+            )
+        if not required_in_schema <= keys:
+            raise ValueError(
+                f"Tool {name} 的 required 必须是 input_fields 的子集："
+                f"{sorted(required_in_schema - keys)}"
+            )

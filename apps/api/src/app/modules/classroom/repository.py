@@ -38,12 +38,11 @@ class ClassroomRepository(TenantAwareRepository[Classroom]):
             base_query = base_query.where(Classroom.status == status)
             count_query = count_query.where(Classroom.status == status)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(Classroom.tenant_id == tenant_id)
-            count_query = count_query.where(Classroom.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(Classroom.tenant_id == tenant_id)
+        count_query = count_query.where(Classroom.tenant_id == tenant_id)
 
         base_query = base_query.order_by(Classroom.created_at.desc())
 
@@ -77,11 +76,10 @@ class ClassroomRepository(TenantAwareRepository[Classroom]):
         if exclude_id:
             query = query.where(Classroom.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Classroom.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Classroom.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0

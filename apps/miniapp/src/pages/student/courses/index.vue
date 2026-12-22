@@ -39,6 +39,7 @@
               <view class="banner-slide">
                 <image
                   :src="banner.imageUrl"
+                  :lazy-load="index > 0"
                   mode="aspectFill"
                   class="banner-cover-image"
                 />
@@ -88,6 +89,7 @@
                   <image
                     v-if="teacher.avatar_url"
                     :src="teacher.avatar_url"
+                    lazy-load="true"
                     mode="aspectFill"
                     class="avatar-image"
                   />
@@ -156,14 +158,15 @@
                 <image
                   v-if="course.cover_url"
                   :src="course.cover_url"
+                  lazy-load="true"
                   mode="aspectFill"
                   class="cover-image"
                 />
                 <!-- 无封面时使用统一默认封面 -->
                 <image
                   v-else
-                  src="/static/images/default-course-cover.jpg"
-                  mode="aspectFill"
+                  src="/static/images/ballet-course-default.webp"
+                  mode="aspectFit"
                   class="cover-image"
                 />
               </view>
@@ -222,6 +225,7 @@
                 <template v-else>
                   <image
                     :src="video.coverUrl"
+                    lazy-load="true"
                     mode="aspectFill"
                     class="cover-image"
                   />
@@ -888,6 +892,7 @@ const goToAllCourses = () => {
       width: 100%;
       height: 100%;
       overflow: hidden;
+      background: #2d2418;
 
       .banner-cover-image {
         width: 100%;
@@ -1058,6 +1063,7 @@ const goToAllCourses = () => {
         height: 132rpx;
         border-radius: 50%;
         overflow: hidden;
+        background: #f4ebdf;
         margin-bottom: 16rpx;
 
         .avatar-image {
@@ -1210,6 +1216,7 @@ const goToAllCourses = () => {
           height: 160rpx;
           border-radius: $radius-md;
           overflow: hidden;
+          background: #f4ebdf;
           flex-shrink: 0;
 
           .cover-image {
@@ -1416,6 +1423,7 @@ const goToAllCourses = () => {
           /* 16:9，与后台视频比例一致，全屏前小窗不留黑边 */
           height: 422rpx;
           overflow: hidden;
+          background: #1a1612;
 
           .cover-image {
             width: 100%;

@@ -177,7 +177,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .membership-tx-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -187,13 +187,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .header-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
   }
 }
 
@@ -205,7 +205,7 @@ onMounted(() => {
 .error-wrapper,
 .empty-wrapper {
   padding: 60px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
 }
 
@@ -216,10 +216,10 @@ onMounted(() => {
 }
 
 .tx-item {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 14px 16px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .tx-header {
     display: flex;
@@ -230,7 +230,7 @@ onMounted(() => {
     .tx-type {
       font-size: 15px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
     }
 
     .tx-amount {
@@ -238,15 +238,15 @@ onMounted(() => {
       font-weight: 700;
 
       &.amount-positive {
-        color: #67c23a;
+        color: var(--el-color-success);
       }
 
       &.amount-negative {
-        color: #f56c6c;
+        color: var(--el-color-danger);
       }
 
       &.amount-zero {
-        color: #909399;
+        color: #8e8579;
       }
     }
   }
@@ -265,14 +265,14 @@ onMounted(() => {
 
     .tx-balance {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
     }
   }
 
   .tx-remark {
     margin-top: 8px;
     padding: 6px 10px;
-    background: #f5f7fa;
+    background: var(--paper);
     border-radius: 6px;
     font-size: 12px;
     color: #606266;
@@ -282,7 +282,7 @@ onMounted(() => {
   .tx-booking {
     margin-top: 8px;
     font-size: 12px;
-    color: #409eff;
+    color: var(--el-color-primary);
   }
 }
 

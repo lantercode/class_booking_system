@@ -241,28 +241,11 @@
 
 ---
 
-### P2-3：SKIP_TENANT_PATHS 清理
+### ~~P2-3：SKIP_TENANT_PATHS 清理~~（勘误：本条不成立，已作废）
 
-| 维度 | 打分 |
-|------|:----:|
-| 业务价值 | 3 |
-| 稳定性收益 | 2 |
-| 安全收益 | **4** |
-| 工程收益 | 2 |
-| 实施成本 | 2 |
-| 实施风险 | 2 |
-| **综合** | **2.55** |
+**复核结论**：`SKIP_TENANT_PATHS` 是 `tenant_middleware.py:24-37` 的硬编码白名单，**不含** `/api/v1/courses`；`core/config.py` 也没有该配置项。原文所述「courses 通配跳过租户隔离」不存在，本条任务取消。
 
-**当前实现**：config 默认 `SKIP_TENANT_PATHS="/api/v1/docs,/api/v1/health,/api/v1/auth/login,/api/v1/auth/refresh,/api/v1/auth/register,/api/v1/courses,/api/v1/courses/"`
-
-**问题**：`/api/v1/courses` 通配跳过租户隔离，但 courses 是多租户数据。**历史原因**：早期开发可能为了方便管理端跨租户查看，但设计上不合理。
-
-**改造**：
-1. 移除 `/api/v1/courses` 和 `/api/v1/courses/` 从 skip 列表
-2. 如果确实需要跨租户查询 → 用 admin-tenant context（管理员权限 + 显式 set_tenant_id）
-3. 回归测试所有 courses 相关路由
-
-**风险**：移除 skip 后所有 courses 请求必须带租户头，管理端可能需要调整。
+**真实残留风险（替代本条）**：租户过滤 fail-open —— 当 `tenant_id` 为空时，全局 ORM 事件与部分手写 `if tenant_id:` 查询会跳过过滤。修复方向与优先级见 `project-audit/03` 的 **S-1（refresh token 类型混淆导致空租户）+ T-1（fail-open 收敛）**，不在本文重复。
 
 ---
 
@@ -310,7 +293,7 @@
 ```
 P0 必须修:    P0-1 trace_id (1 周)
 P1 优先做:    P1-1 安全中间件 + P1-2 退避 + P1-3 Redis 告知 + P1-4 慢查询 + P1-5 健康扩展
-P2 中期:      P2-1 评测集 + P2-2 Heartbeat + P2-3 SKIP_TENANT 清理 + P2-4 日志 JSON
+P2 中期:      P2-1 评测集 + P2-2 Heartbeat + P2-4 日志 JSON（P2-3 SKIP_TENANT 已作废）
 P3 长期/待定: 10 项（见上）
 ```
 
@@ -329,6 +312,6 @@ Week 3: P1-2 (Worker 退避) ──┐
 P2-2 (Heartbeat) ───────────┘  ──> 同属 Worker 可靠性，改同个模块
 
 Week 4+: P2-1 评测集（按需）
-         P2-3 SKIP_TENANT（安全加固，可独立）
+         （P2-3 SKIP_TENANT 已勘误作废，不再排期）
          P2-4 日志 JSON（基础设施，可和 P0-1 一起）
 ```

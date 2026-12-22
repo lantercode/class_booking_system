@@ -115,14 +115,14 @@ Agent 回复质量可量化 + 可选 SSE 流式 + 错误路径显式告知。
 ## 第四阶段：安全加固（Week 6-7，可选，~5 人日）
 
 ### 目标
-SKIP_TENANT 清理 + 健康基线。
+健康基线 + 登录防暴力破解 + 上传类型校验（原 SKIP_TENANT 清理已勘误作废）。
 
 ### 任务清单
 
 | ID | 任务 | 优先级 | 前置 | 人日 |
 |----|------|:------:|------|:----:|
-| T18 | SKIP_TENANT_PATHS 移除 `/api/v1/courses` | P2 | 无 | 0.5 |
-| T19 | 管理端 courses 跨租户查询改造（admin-tenant context） | P2 | T18 | 2 |
+| ~~T18~~ | ~~SKIP_TENANT_PATHS 移除 `/api/v1/courses`~~（**勘误：不成立，已作废**） | — | — | 0 |
+| ~~T19~~ | ~~管理端 courses 跨租户查询改造（admin-tenant context）~~（随 T18 作废） | — | — | 0 |
 | T20 | 健康检查扩展（P1-5 已在 Week 1 做，不再重复） | P1 | T01 | — |
 | T21 | 登录失败锁定（attempts + window） | P2 | 无 | 1.5 |
 | T22 | Upload 文件类型白名单 + MIME 校验强化 | P2 | 无 | 1 |

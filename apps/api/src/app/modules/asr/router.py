@@ -71,7 +71,7 @@ async def asr_stream(
     token: str = Query(..., description="access_token"),
 ) -> None:
     """实时语音识别：客户端分片发送 PCM，服务端回传 partial / final。"""
-    payload = decode_token(token)
+    payload = decode_token(token, expected_type="access")
     if payload is None:
         await websocket.close(code=4401)
         return

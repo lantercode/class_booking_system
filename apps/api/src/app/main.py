@@ -18,9 +18,11 @@ from app.core.config import get_settings
 # from starlette.middleware.sessions import Session
 from app.core.database import SessionLocal
 from app.core.exceptions import DanceSaasException
+from app.core.logging import RequestIDMiddleware, setup_logging
 from app.core.oss_client import close_oss_client
 from app.core.tenant_query import setup_tenant_query_injection
 from app.deps.auth import get_redis_client
+from app.middleware.audit_log import AuditLogMiddleware
 from app.middleware.error_handler import (
     dance_saas_exception_handler,
     integrity_error_handler,
@@ -57,8 +59,10 @@ from app.modules.role.router import router as role_router  # ⭐ 新增：角色
 from app.modules.schedule.jobs import backfill_schedule_jobs
 from app.modules.schedule.router import router as schedule_router  # 排期路由
 from app.modules.schedule.scheduler import (
+    acquire_scheduler_lock,
     auto_cancel_underbooked_schedules,
     auto_finish_expired_schedules,
+    release_scheduler_lock,
 )
 from app.modules.task.service import HANDLERS
 from app.modules.task.worker import JobWorker
@@ -68,6 +72,9 @@ from app.modules.upload.router import router as upload_router  # ⭐ 文件上�
 from app.modules.user.router import router as user_router  # 用户管理路由
 
 settings = get_settings()
+# O-1：结构化 JSON 日志（含 request_id）。必须早于任何 logger 使用建立配置，
+# 否则 INFO 级日志会被 root 默认 WARNING 丢弃。
+setup_logging("DEBUG" if settings.APP_DEBUG else None)
 logger = logging.getLogger(__name__)
 
 
@@ -76,22 +83,22 @@ async def lifespan(app: FastAPI):
     """应用生命周期管理器 - 初始化 Redis + 租户注入 + 定时任务"""
     # 1. 启用多租户查询自动注入
     setup_tenant_query_injection()
-    print("✅ 多租户查询自动注入已启用")
+    logger.info("✅ 多租户查询自动注入已启用")
 
     # 2. 检查并初始化 Redis
-    print("检查 Redis 连接...")
+    logger.info("检查 Redis 连接...")
     redis_client = await get_redis_client()
     if not redis_client:
         raise RuntimeError(
             "❌ Redis 不可用！生产环境必须启用 Redis。\n请检查: docker-compose up -d redis"
         )
-    print("✅ Redis 连接正常！")
+    logger.info("✅ Redis 连接正常！")
 
     # 2.1 启动实时推送 Redis 订阅（阶段 4）
     notify_bus.max_connections_per_user = settings.NOTIFY_MAX_CONNECTIONS_PER_USER
     notify_bus.max_events_per_second = settings.NOTIFY_MAX_EVENTS_PER_SECOND
     await start_notify_listener()
-    print("✅ 实时推送订阅已启动")
+    logger.info("✅ 实时推送订阅已启动")
 
     # 3. 启动 APScheduler 定时任务
     scheduler = AsyncIOScheduler(timezone="UTC")
@@ -108,12 +115,12 @@ async def lifespan(app: FastAPI):
             id="auto_finish_expired_schedules",
             replace_existing=True,
         )
-        print(
+        logger.info(
             f"✅ 定时任务已注册: auto_finish_expired_schedules "
             f"(每 5min 运行 - 测试模式, grace={settings.AUTO_FINISH_GRACE_MINUTES}min)"
         )
     else:
-        print("⚠️  AUTO_FINISH_ENABLED=false, 跳过定时任务注册")
+        logger.warning("⚠️  AUTO_FINISH_ENABLED=false, 跳过定时任务注册")
 
     # 4. 【优先级1】启动会员卡自动过期定时任务（必须先执行）
     # 原因：其他任务依赖正确的卡状态，过期卡必须先被标记
@@ -124,7 +131,7 @@ async def lifespan(app: FastAPI):
         id="auto_expire_membership_cards",
         replace_existing=True,
     )
-    print("✅ 定时任务已注册: auto_expire_membership_cards (每 60min 运行)")
+    logger.info("✅ 定时任务已注册: auto_expire_membership_cards (每 60min 运行)")
 
     # 5. 【优先级2】启动会员卡自动激活定时任务
     # 依赖：auto_expire 已正确标记过期卡状态
@@ -135,7 +142,7 @@ async def lifespan(app: FastAPI):
         id="auto_activate_membership_cards",
         replace_existing=True,
     )
-    print("✅ 定时任务已注册: auto_activate_membership_cards (每 60min 运行)")
+    logger.info("✅ 定时任务已注册: auto_activate_membership_cards (每 60min 运行)")
 
     # 6. 启动会员卡到期提醒定时任务
     scheduler.add_job(
@@ -145,7 +152,7 @@ async def lifespan(app: FastAPI):
         id="notify_expiring_membership_cards",
         replace_existing=True,
     )
-    print("✅ 定时任务已注册: notify_expiring_membership_cards (每 60min 运行)")
+    logger.info("✅ 定时任务已注册: notify_expiring_membership_cards (每 60min 运行)")
 
     # 6.1 会员续费预警（站内消息，默认关闭）
     if settings.AI_RENEWAL_ALERT_ENABLED:
@@ -156,12 +163,12 @@ async def lifespan(app: FastAPI):
             id="send_renewal_alerts",
             replace_existing=True,
         )
-        print(
+        logger.info(
             "✅ 定时任务已注册: send_renewal_alerts "
             f"(每 1440min 运行, days={settings.AI_RENEWAL_ALERT_DAYS})"
         )
     else:
-        print("⚠️  AI_RENEWAL_ALERT_ENABLED=false, 跳过续费预警任务注册")
+        logger.warning("⚠️  AI_RENEWAL_ALERT_ENABLED=false, 跳过续费预警任务注册")
 
     # 7. 启动会员卡自动解冻定时任务
     scheduler.add_job(
@@ -171,7 +178,7 @@ async def lifespan(app: FastAPI):
         id="auto_unfreeze_membership_cards",
         replace_existing=True,
     )
-    print("✅ 定时任务已注册: auto_unfreeze_membership_cards (每 60min 运行)")
+    logger.info("✅ 定时任务已注册: auto_unfreeze_membership_cards (每 60min 运行)")
 
     # 7.1 【F6.3】启动 PENDING 期卡超期作废定时任务（每天一次）
     if settings.PENDING_CARD_CANCEL_ENABLED:
@@ -182,12 +189,12 @@ async def lifespan(app: FastAPI):
             id="auto_cancel_pending_membership_cards",
             replace_existing=True,
         )
-        print(
+        logger.info(
             "✅ 定时任务已注册: auto_cancel_pending_membership_cards "
             f"(每 1440min 运行, days={settings.PENDING_CARD_CANCEL_DAYS})"
         )
     else:
-        print("⚠️  PENDING_CARD_CANCEL_ENABLED=false, 跳过期卡作废任务注册")
+        logger.warning("⚠️  PENDING_CARD_CANCEL_ENABLED=false, 跳过期卡作废任务注册")
 
     # 8. 启动自动取消人数不足课程定时任务
     scheduler.add_job(
@@ -197,7 +204,7 @@ async def lifespan(app: FastAPI):
         id="auto_cancel_underbooked_schedules",
         replace_existing=True,
     )
-    print("✅ 定时任务已注册: auto_cancel_underbooked_schedules (每 5min 运行 - 测试模式)")
+    logger.info("✅ 定时任务已注册: auto_cancel_underbooked_schedules (每 5min 运行 - 测试模式)")
 
     # 8.1 每日派生状态对账（阶段 6.2）：比对「时间派生状态」与「落库状态」，仅输出差异
     # 每天 03:00（北京时间）跑一次；启动后 1 分钟先补跑一次，
@@ -209,7 +216,7 @@ async def lifespan(app: FastAPI):
         replace_existing=True,
         next_run_time=datetime.now(UTC) + timedelta(minutes=1),
     )
-    print("✅ 定时任务已注册: reconcile_derived_status (每日 03:00 北京时间，启动后 1 分钟先跑一次)")
+    logger.info("✅ 定时任务已注册: reconcile_derived_status (每日 03:00 北京时间，启动后 1 分钟先跑一次)")
 
     # 8.1.1 每日幂等键表清理（预约创建幂等记录只增不删，按保留期清理）
     # 每天 03:30（北京时间）跑一次；关闭开关时由任务内部直接返回。
@@ -219,7 +226,7 @@ async def lifespan(app: FastAPI):
         id="cleanup_expired_idempotency_keys",
         replace_existing=True,
     )
-    print(
+    logger.info(
         "✅ 定时任务已注册: cleanup_expired_idempotency_keys "
         f"(每日 03:30 北京时间, retention={settings.IDEMPOTENCY_KEY_RETENTION_DAYS}d, "
         f"batch={settings.IDEMPOTENCY_CLEANUP_BATCH_SIZE})"
@@ -238,7 +245,7 @@ async def lifespan(app: FastAPI):
                 scheduler.remove_job(job_id)
                 removed.append(job_id)
         if removed:
-            print(f"⚠️  TASK_WORKER_ENABLED=true, 已下线排期直写扫描: {removed}")
+            logger.warning(f"⚠️  TASK_WORKER_ENABLED=true, 已下线排期直写扫描: {removed}")
 
         # 8.3 存量排期补投延迟任务（幂等）：上线前已存在的排期没有 job_queue 记录
         scheduler.add_job(
@@ -248,11 +255,19 @@ async def lifespan(app: FastAPI):
             id="backfill_schedule_jobs",
             replace_existing=True,
         )
-        print("✅ 定时任务已注册: backfill_schedule_jobs (每 10min 运行 - 幂等补投)")
+        logger.info("✅ 定时任务已注册: backfill_schedule_jobs (每 10min 运行 - 幂等补投)")
 
     # 9. 启动scheduler（在所有job添加完毕后）
-    scheduler.start()
-    print("✅ APScheduler 定时任务调度器已启动")
+    # C-3：单实例保护 —— 只有抢到 PostgreSQL advisory lock 的进程才真正启动调度器。
+    # 多副本部署时其余副本仍会注册 job（幂等、无副作用），但不会 start，
+    # 因此同一扫描任务不会在多个副本上并发执行。
+    if await acquire_scheduler_lock():
+        scheduler.start()
+        logger.info("✅ APScheduler 定时任务调度器已启动（已持有单实例锁）")
+    else:
+        logger.warning(
+            "⚠️  未获得定时任务单实例锁（其他副本正在执行），本进程不启动 APScheduler"
+        )
 
     # 10. 启动异步任务 Worker（JobQueue 消费者；默认关闭）
     worker: JobWorker | None = None
@@ -260,14 +275,14 @@ async def lifespan(app: FastAPI):
         worker = JobWorker()
         worker.set_handlers(HANDLERS)
         await worker.start()
-        print(
+        logger.info(
             f"✅ 异步任务 Worker 已启动: worker_id={worker.worker_id}, "
             f"handlers={list(HANDLERS.keys())}, "
             f"batch={settings.TASK_WORKER_BATCH_SIZE}, "
             f"lease={settings.TASK_WORKER_LEASE_SECONDS}s"
         )
     else:
-        print("⚠️  TASK_WORKER_ENABLED=false, 跳过异步任务 Worker 启动")
+        logger.warning("⚠️  TASK_WORKER_ENABLED=false, 跳过异步任务 Worker 启动")
 
     yield
 
@@ -283,9 +298,9 @@ async def lifespan(app: FastAPI):
     if worker is not None:
         try:
             await asyncio.wait_for(worker.stop(), timeout=15)
-            print("⏹️  异步任务 Worker 已优雅停止")
+            logger.info("⏹️  异步任务 Worker 已优雅停止")
         except TimeoutError:
-            print("⚠️  异步任务 Worker 停止超时，已强制 cancel")
+            logger.warning("⚠️  异步任务 Worker 停止超时，已强制 cancel")
         except Exception as e:
             logger.warning(f"停止 Worker 时出错: {e}")
 
@@ -297,9 +312,15 @@ async def lifespan(app: FastAPI):
     try:
         if scheduler.running:
             scheduler.shutdown(wait=False)
-            print("⏹️  定时任务已停止")
+            logger.info("⏹️  定时任务已停止")
     except Exception as e:
         logger.warning(f"停止定时任务时出错: {e}")
+
+    # 11. C-3：释放定时任务单实例锁（进程异常退出时由 PG 断连自动释放）
+    try:
+        await release_scheduler_lock()
+    except Exception as e:
+        logger.warning(f"释放定时任务单实例锁时出错: {e}")
 
 
 app = FastAPI(
@@ -323,6 +344,9 @@ app.add_middleware(
 )
 
 # ↓↓↓ 在这里添加租户中间件 ↓↓↓
+# E-6：管理端写操作审计。注册在 TenantASGIMiddleware 之前 → 位于其内侧，
+# 这样响应结束时 tenant/user ContextVar 仍然有效（Tenant 中间件在 finally 里清理）。
+app.add_middleware(AuditLogMiddleware, session_factory=SessionLocal)
 app.add_middleware(TenantASGIMiddleware, session_factory=SessionLocal)
 
 # ⭐ API 限流（仅作用于显式配置的路径，避免影响其他业务 API）
@@ -334,12 +358,24 @@ app.add_middleware(
     window=settings.AI_CHAT_RATE_WINDOW,
     path_limits={
         "/api/v1/ai/chat": (settings.AI_CHAT_RATE_LIMIT, settings.AI_CHAT_RATE_WINDOW),
+        # S-3：认证类接口按客户端 IP 限流，防止撞库与批量注册
+        "/api/v1/auth/login": (settings.AUTH_RATE_LIMIT, settings.AUTH_RATE_WINDOW),
+        "/api/v1/auth/register": (settings.AUTH_RATE_LIMIT, settings.AUTH_RATE_WINDOW),
+        "/api/v1/auth/wechat-login": (settings.AUTH_RATE_LIMIT, settings.AUTH_RATE_WINDOW),
+        "/api/v1/auth/wechat-auto-login": (
+            settings.AUTH_RATE_LIMIT,
+            settings.AUTH_RATE_WINDOW,
+        ),
     },
     # 已登录用户按 JWT user_id 限流，未带 Token 时降级为 IP
     user_key_paths=("/api/v1/ai/chat",),
     only_path_limits=True,
     exclude_paths=["/docs", "/redoc", "/openapi.json", "/health", "/api/v1/common/health"],
 )
+
+# O-1：request_id 中间件放在最后注册（最外层），
+# 保证租户/限流/路由/异常处理产生的日志都能带上同一个 request_id。
+app.add_middleware(RequestIDMiddleware)
 
 API_V1_PREFIX = "/api/v1"
 app.include_router(common_router, prefix=API_V1_PREFIX)

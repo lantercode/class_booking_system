@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 
 import httpx
 from cryptography.hazmat.primitives import padding
@@ -7,6 +8,8 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from app.core.config import get_settings
 from app.core.exceptions import AuthException
+
+logger = logging.getLogger(__name__)
 
 
 class WechatService:
@@ -25,7 +28,8 @@ class WechatService:
         }
         response = httpx.get("https://api.weixin.qq.com/sns/jscode2session", params=params)
         data = response.json()
-        print(f"微信接口返回数据：{data}")
+        # 只记录错误码，不记录 openid/session_key（敏感凭据不落日志）
+        logger.debug("微信 code2session 返回: errcode=%s", data.get("errcode"))
 
         if "errcode" in data and data["errcode"] != 0:
             raise AuthException(f"微信登录失败：{data.get('errmsg', '未知错误')}")

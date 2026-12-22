@@ -73,6 +73,20 @@
           <view v-if="msg.pendingAction && !msg.pendingHandled" class="pending-card">
             <text class="pending-title">{{ msg.pendingAction.label }}</text>
             <text class="pending-desc">{{ describePendingAction(msg.pendingAction) }}</text>
+            <!-- T-MA-06：display.fields 展示更多可读字段（课程名、时间、老师等） -->
+            <view
+              v-if="pendingDisplayFields(msg.pendingAction).length"
+              class="pending-fields"
+            >
+              <view
+                v-for="field in pendingDisplayFields(msg.pendingAction)"
+                :key="field.key"
+                class="pending-field-row"
+              >
+                <text class="pending-field-label">{{ field.label }}</text>
+                <text class="pending-field-value">{{ field.value }}</text>
+              </view>
+            </view>
             <view class="pending-actions">
               <view class="pending-btn pending-cancel" @tap="dismissPending(msg)">
                 <text>取消</text>
@@ -383,12 +397,40 @@ const showRecognizedActions = computed(
 );
 
 // 快捷问题（对齐原型 P-M10：单行问题文本 + 金色描边胶囊）
-const quickActions = [
+// T-MA-08：优先使用后端返回的 suggestions，其次按本地状态生成，最终回退默认 4 条
+const latestSuggestions = ref<string[]>([]);
+
+/** 默认快捷问题（最终回退） */
+const DEFAULT_QUICK_ACTIONS = [
   { text: "帮我查一下有哪些课程", icon: "book" as const },
   { text: "帮我约一节古典舞片段", icon: "calendar" as const },
   { text: "我的课时余额还剩多少", icon: "wallet" as const },
   { text: "查看我的预约记录", icon: "clipboard" as const },
 ];
+
+/** 对话已开始但无后端 suggestions 时的快捷问题（更偏后续追问） */
+const FOLLOWUP_QUICK_ACTIONS = [
+  { text: "我的会员卡有哪些", icon: "card" as const },
+  { text: "我还剩多少课时", icon: "wallet" as const },
+  { text: "查看我的预约记录", icon: "clipboard" as const },
+  { text: "帮我查一下有哪些课程", icon: "book" as const },
+];
+
+const quickActions = computed(() => {
+  // 1. 后端返回的 suggestions 优先
+  if (latestSuggestions.value.length > 0) {
+    return latestSuggestions.value.map((text) => ({
+      text,
+      icon: "message" as const,
+    }));
+  }
+  // 2. 本地状态：对话已开始 → 偏追问的快捷问题
+  if (messages.value.length > 0) {
+    return FOLLOWUP_QUICK_ACTIONS;
+  }
+  // 3. 最终回退：默认 4 条
+  return DEFAULT_QUICK_ACTIONS;
+});
 
 const buildSessionId = (): string => {
   if (props.sessionId) return props.sessionId;
@@ -403,8 +445,12 @@ let currentSessionId = buildSessionId();
 /** AI 返回的多行文本按行渲染：折行内容通过悬挂缩进与列表项文字起点对齐 */
 const messageLines = (content: string): string[] => (content || "").split("\n");
 
-/** 确认卡片上的可读说明（只展示业务参数，不展示令牌） */
+/** 确认卡片上的可读说明（只展示业务参数，不展示令牌）。
+ *  T-MA-06：优先使用后端提供的 display.summary，没有则回退到旧的 ID 拼接逻辑。 */
 const describePendingAction = (action: PendingAction): string => {
+  if (action.display?.summary) {
+    return action.display.summary;
+  }
   const payload = action.payload || {};
   if (action.action === "create_booking") {
     const card = payload.membership_card_id
@@ -417,6 +463,19 @@ const describePendingAction = (action: PendingAction): string => {
     return `预约 ID ${payload.booking_id}${reason}`;
   }
   return "";
+};
+
+/** display.fields 转为可渲染的键值对数组（保持后端给定顺序） */
+const pendingDisplayFields = (
+  action: PendingAction,
+): { key: string; label: string; value: string }[] => {
+  const fields = action.display?.fields;
+  if (!fields) return [];
+  return Object.entries(fields).map(([key, value]) => ({
+    key,
+    label: key,
+    value: String(value ?? ""),
+  }));
 };
 
 const confirmPendingAction = async (msg: Message) => {
@@ -757,6 +816,11 @@ const doSend = async (text: string) => {
       const aiResponse =
         res.data?.response || res.msg || "抱歉，我暂时无法回答";
 
+      // T-MA-08：保存后端返回的快捷问题，供 quickActions 动态渲染
+      if (res.data?.suggestions && res.data.suggestions.length) {
+        latestSuggestions.value = res.data.suggestions;
+      }
+
       messages.value.push({
         role: "assistant",
         content: aiResponse,
@@ -848,6 +912,9 @@ const clearHistory = async () => {
         try {
           await aiChatApi.clearHistory(currentSessionId);
           messages.value = [];
+          // T-MA-08：清空历史同时清掉会话保留与动态快捷问题
+          latestSuggestions.value = [];
+          uni.removeStorageSync("ai_last_session_id");
           uni.showToast({ title: "已清空", icon: "success" });
         } catch (error) {
           uni.showToast({ title: "清空失败", icon: "none" });
@@ -1140,6 +1207,32 @@ defineExpose({
 
           &.disabled {
             opacity: 0.5;
+          }
+        }
+      }
+
+      // T-MA-06：display.fields 可读字段列表
+      .pending-fields {
+        display: flex;
+        flex-direction: column;
+        gap: 6rpx;
+        margin-top: 4rpx;
+
+        .pending-field-row {
+          display: flex;
+          align-items: baseline;
+          gap: 12rpx;
+          font-size: 24rpx;
+
+          .pending-field-label {
+            color: var(--ai-q-text);
+            flex-shrink: 0;
+          }
+
+          .pending-field-value {
+            color: var(--ai-text);
+            font-weight: 500;
+            word-break: break-all;
           }
         }
       }

@@ -1102,18 +1102,18 @@ onMounted(() => {
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 /* ===== 左侧分类面板 ===== */
 .category-panel {
   width: 320px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1126,14 +1126,14 @@ onMounted(() => {
   gap: 8px;
   padding: 8px 16px;
   margin-bottom: 12px;
-  background: #f5f7fa;
+  background: var(--paper);
   border-radius: 8px;
   flex-wrap: wrap;
 }
 
 .filter-label {
   font-size: 13px;
-  color: #909399;
+  color: #8e8579;
   white-space: nowrap;
 }
 
@@ -1165,12 +1165,12 @@ onMounted(() => {
 }
 
 .panel-tabs-header .category-tabs :deep(.el-tabs__item.is-active) {
-  color: #409eff;
+  color: var(--el-color-primary);
   font-weight: 600;
 }
 
 .panel-tabs-header .category-tabs :deep(.el-tabs__active-bar) {
-  background-color: #409eff;
+  background-color: var(--el-color-primary);
 }
 
 .panel-tabs-header .el-button {
@@ -1199,7 +1199,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -1222,7 +1222,7 @@ onMounted(() => {
 }
 
 .category-item:hover {
-  background: #f5f7fa;
+  background: var(--paper);
 }
 
 .category-item.active {
@@ -1230,12 +1230,12 @@ onMounted(() => {
 }
 
 .category-item.active .category-name {
-  color: #409eff;
+  color: var(--el-color-primary);
   font-weight: 600;
 }
 
 .category-item.active .category-icon-wrapper {
-  background: #409eff;
+  background: var(--el-color-primary);
   color: #fff;
 }
 
@@ -1253,17 +1253,17 @@ onMounted(() => {
 
 .icon-all {
   background: #f0f5ff;
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .icon-children {
   background: #fff0f0;
-  color: #f56c6c;
+  color: var(--el-color-danger);
 }
 
 .icon-adult {
   background: #f0f5ff;
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .icon-exam {
@@ -1273,7 +1273,7 @@ onMounted(() => {
 
 .icon-interest {
   background: #f0f9eb;
-  color: #67c23a;
+  color: var(--el-color-success);
 }
 
 .icon-category {
@@ -1294,8 +1294,8 @@ onMounted(() => {
 
 .category-count {
   font-size: 12px;
-  color: #909399;
-  background: #f5f7fa;
+  color: #8e8579;
+  background: var(--paper);
   padding: 2px 8px;
   border-radius: 10px;
   min-width: 24px;
@@ -1303,7 +1303,7 @@ onMounted(() => {
 }
 
 .category-item.active .category-count {
-  background: #409eff;
+  background: var(--el-color-primary);
   color: #fff;
 }
 
@@ -1338,13 +1338,13 @@ onMounted(() => {
 
 .footer-text p:first-child {
   font-weight: 600;
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .footer-tags {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 /* ===== 右侧课程列表 ===== */
@@ -1370,9 +1370,9 @@ onMounted(() => {
 .table-wrapper {
   flex: 1;
   min-height: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1413,7 +1413,7 @@ onMounted(() => {
 .course-name {
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1a1a1a;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1432,7 +1432,7 @@ onMounted(() => {
 
 .star {
   font-size: 14px;
-  color: #e4e7ed;
+  color: var(--line);
 }
 
 .star.active {
@@ -1446,13 +1446,13 @@ onMounted(() => {
 }
 
 .search-icon:hover {
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .form-tip {
   margin-top: 4px;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   line-height: 1.5;
 }
 
@@ -1478,7 +1478,7 @@ onMounted(() => {
   justify-content: center;
 
   &:hover {
-    border-color: #409eff;
+    border-color: var(--el-color-primary);
   }
 
   .cover-image {
@@ -1503,7 +1503,7 @@ onMounted(() => {
   display: block;
   width: 100%;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 6px;
   line-height: 1.5;
 }

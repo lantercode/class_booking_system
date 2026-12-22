@@ -1,17 +1,19 @@
-"""通用模块路由 - 健康检查、文件上传等无业务依赖的接口."""
+"""通用模块路由 - 健康检查等无业务依赖的接口.
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+S-4：旧的上传入口 ``POST /common/upload/image`` 已下线，统一走
+``POST /upload/image``（modules/upload，含内容嗅探与 object_key 契约）。
+"""
+
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
-from app.core.exceptions import (
-    BusinessException,
-    ValidationException,
-)
-from app.core.oss import ALLOWED_IMAGE_TYPES, get_oss_service
-from app.core.rbac import require_roles
-from app.core.response import success
-from app.deps.auth import get_current_user, get_redis_client
+from app.deps.auth import get_redis_client
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/common", tags=["Common"])
 
@@ -24,81 +26,35 @@ router = APIRouter(prefix="/common", tags=["Common"])
 @router.get(
     "/health",
     summary="健康检查",
-    description="检查服务运行状态和 Redis 连接",
+    description="检查服务、数据库与 Redis 连通性；任一依赖不可用返回 503（供容器 healthcheck / 负载均衡使用）",
 )
-async def health() -> dict:
-    """健康检查接口"""
-    redis_client = await get_redis_client()
-
-    status = {
-        "status": "healthy" if redis_client else "degraded",
-        "redis": "connected" if redis_client else "disconnected",
-    }
-    if not redis_client:
-        status["status"] = "unhealthy"
-        raise HTTPException(503, detail=status)
-
-    return status
-
-
-# ============================================================
-# 文件上传
-# ============================================================
-
-
-@router.post(
-    "/upload/image",
-    summary="上传图片",
-    description="上传图片文件（头像、封面等），支持 JPG/PNG/GIF/WEBP 格式，最大 2MB",
-)
-@require_roles("admin", "super_admin", "teacher", "student")
-async def upload_image(
-    file: UploadFile = File(..., description="图片文件"),
+async def health(
     db: AsyncSession = Depends(get_session),
-    current_user: dict = Depends(get_current_user),
+    redis_client=Depends(get_redis_client),
 ) -> dict:
-    """上传图片文件"""
-    # 验证文件类型
-    if file.content_type and file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise ValidationException(f"不支持的图片格式：{file.content_type}，仅支持 JPG/PNG/GIF/WEBP")
+    """健康检查接口（O-2：必须覆盖 DB，DB 宕机时返回 503）"""
+    checks: dict[str, str] = {"database": "connected", "redis": "connected"}
 
-    # 读取文件内容并验证大小（2MB）
-    content = await file.read()
-    file_size = len(content)
-    max_size = 2 * 1024 * 1024  # 2MB
+    # 数据库探测：连接池拿到连接并执行最简单的查询
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception as e:
+        # 细节只进日志，响应只给状态字符串
+        logger.error("健康检查 DB 探测失败: %s: %s", type(e).__name__, e)
+        checks["database"] = "disconnected"
 
-    if file_size > max_size:
-        raise ValidationException(
-            f"图片大小不能超过 2MB，当前大小：{file_size / (1024 * 1024):.2f}MB"
-        )
+    # Redis 探测：显式 ping（黑名单/限流/会话都依赖它）
+    try:
+        await redis_client.ping()
+    except Exception as e:
+        logger.error("健康检查 Redis 探测失败: %s: %s", type(e).__name__, e)
+        checks["redis"] = "disconnected"
 
-    if file_size == 0:
-        raise ValidationException("图片文件不能为空")
+    unhealthy = [name for name, state in checks.items() if state != "connected"]
+    payload = {"status": "unhealthy" if unhealthy else "healthy", **checks}
+    if unhealthy:
+        # /health 被容器 healthcheck 与 nginx 上游探测直接判定，
+        # 用 503 让编排系统摘流量/重启，而不是返回 200 的假健康
+        raise HTTPException(status_code=503, detail=payload)
 
-    # 上传到 OSS
-    from io import BytesIO
-
-    file_obj = BytesIO(content)
-
-    oss = get_oss_service()
-    result = await oss.upload(
-        file_obj,
-        path_prefix="avatars",
-        filename=file.filename,
-        content_type=file.content_type,
-        allowed_types=ALLOWED_IMAGE_TYPES,
-        max_size_mb=2,
-    )
-
-    if not result.success:
-        raise BusinessException(f"上传失败：{result.error_message}")
-
-    return success(
-        data={
-            "url": result.url,
-            "filename": result.filename,
-            "size": result.size,
-            "content_type": result.content_type,
-        },
-        msg="图片上传成功",
-    )
+    return payload

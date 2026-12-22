@@ -21,7 +21,8 @@ import logging
 from sqlalchemy import event
 from sqlalchemy.orm import Session, with_loader_criteria
 
-from app.core.tenant_context import get_tenant_id
+from app.core.exceptions import TenantContextException
+from app.core.tenant_context import get_tenant_id, get_tenant_scope_required
 
 logger = logging.getLogger(__name__)
 
@@ -39,11 +40,6 @@ def _add_tenant_filter_to_orm_query(orm_context):
     """
     current_tenant_id = get_tenant_id()
 
-    # 如果没有当前租户 ID（如未认证请求），跳过
-    if not current_tenant_id:
-        logger.debug("[Tenant Query] No current tenant_id, skip injection")
-        return
-
     statement = orm_context.statement
 
     # 获取查询涉及的所有实体类
@@ -56,8 +52,22 @@ def _add_tenant_filter_to_orm_query(orm_context):
             if entity and hasattr(entity, "tenant_id"):
                 entities_to_filter.append(entity)
 
-    # 如果没有找到任何实体，跳过
+    # 如果没有找到任何实体（租户表自身、裸 SQL 等），跳过
     if not entities_to_filter:
+        return
+
+    # T-1：fail-closed。已进入租户作用域（middleware 解析过租户的 HTTP 请求、
+    # 或后台任务显式设置过租户）却拿不到 tenant_id，说明服务端不变式被破坏，
+    # 必须拒绝而不是退化为全表查询。未进入作用域的场景（登录/注册、启动期
+    # lifespan、seed 脚本、独立 stdio MCP 进程）保持跳过，避免误伤。
+    if not current_tenant_id:
+        if get_tenant_scope_required():
+            logger.error(
+                "[Tenant Query] 租户作用域内缺失 tenant_id，拒绝执行查询: %s",
+                statement,
+            )
+            raise TenantContextException()
+        logger.debug("[Tenant Query] No current tenant_id, skip injection")
         return
 
     # 为每个有 tenant_id 的实体应用过滤条件

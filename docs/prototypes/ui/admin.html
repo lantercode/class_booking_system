@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>管理端 · 全部页面设计稿（舞台纸感）</title>
+<link rel="stylesheet" href="./stage.css" />
+<style>
+  /* —— 页面级微调 —— */
+  .trend-chart{display:flex;align-items:flex-end;gap:12px;height:150px;padding:8px 4px 0}
+  .trend-chart .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;text-align:center}
+  .trend-chart .col i{
+    display:block;border-radius:7px 7px 3px 3px;background:var(--red);
+    animation:grow .65s cubic-bezier(.22,.61,.36,1) both;position:relative;
+  }
+  .trend-chart .col i::after{
+    content:attr(data-v);position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+    font-family:var(--mono);font-size:9px;color:var(--muted);
+  }
+  .trend-chart .col span{font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+  .trend-chart .col i.mute{background:var(--paper-3)}
+
+  /* 课程封面 */
+  .cover{
+    height:112px;border-radius:10px;position:relative;overflow:hidden;display:grid;place-items:center;
+    border:1px solid var(--line);
+  }
+  .cover b{
+    font-family:var(--serif);font-size:34px;letter-spacing:4px;color:rgba(255,255,255,.92);
+    text-shadow:0 2px 10px rgba(0,0,0,.18);
+  }
+  .cover .lv{
+    position:absolute;left:9px;top:9px;font-family:var(--mono);font-size:9px;letter-spacing:1px;
+    background:rgba(255,253,249,.9);border-radius:5px;padding:2px 6px;color:var(--ink-2);
+  }
+  .cover .ct{position:absolute;right:9px;bottom:9px;font-family:var(--mono);font-size:9px;color:rgba(255,255,255,.9)}
+  .cv-red{background:var(--red)}
+  .cv-teal{background:var(--teal)}
+  .cv-gold{background:var(--gold)}
+  .cv-plum{background:var(--plum)}
+  .cv-ink{background:var(--ink-2)}
+
+  /* 课程卡片 */
+  .course-card{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px;
+    box-shadow:var(--sh-1);transition:.2s;cursor:pointer;
+  }
+  .course-card:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .course-card .nm{font-size:13px;font-weight:700;margin-top:8px;letter-spacing:.3px}
+  .course-card .meta{font-size:10.5px;color:var(--muted);margin-top:3px;font-family:var(--mono)}
+  .course-card .foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+
+  /* 侧栏筛选面板 */
+  .side-list{display:flex;flex-direction:column;gap:1px;padding:6px}
+  .side-list .li{
+    display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:8px;
+    font-size:12px;color:var(--ink-3);cursor:pointer;transition:.15s;
+  }
+  .side-list .li:hover{background:var(--paper-2)}
+  .side-list .li.on{background:var(--red-soft);color:var(--red-deep);font-weight:600}
+  .side-list .li em{font-style:normal;font-family:var(--mono);font-size:9.5px;color:var(--muted)}
+
+  /* 教室卡 */
+  .room-card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--sh-2);transition:.2s}
+  .room-card:hover{box-shadow:var(--sh-3)}
+  .room-card .ph{height:104px;position:relative;display:grid;place-items:center;border-bottom:1px solid var(--line)}
+  .room-card .ph b{font-family:var(--serif);font-size:26px;color:rgba(255,255,255,.94);letter-spacing:3px}
+  .room-card .ph .code{
+    position:absolute;left:10px;top:10px;font-family:var(--mono);font-size:9px;letter-spacing:1px;
+    background:rgba(255,253,249,.92);border-radius:5px;padding:2px 6px;color:var(--ink-2);
+  }
+  .room-card .bd{padding:11px 13px 13px}
+  .devices{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  .devices span{
+    font-size:9.5px;border:1px solid var(--line);background:var(--paper);border-radius:5px;
+    padding:1px 5px;color:var(--muted);
+  }
+
+  /* 点名台 */
+  .roll-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:14px 16px}
+  .stu{
+    border:1px solid var(--line);border-radius:11px;padding:10px;background:var(--card);
+    display:flex;align-items:center;gap:9px;cursor:pointer;transition:.16s;
+  }
+  .stu:hover{border-color:#d6c6ab;box-shadow:var(--sh-1)}
+  .stu .avatar{width:30px;height:30px;font-size:12px}
+  .stu .nm{font-size:12px;font-weight:600}
+  .stu .sb{font-size:9.5px;color:var(--muted);font-family:var(--mono)}
+  .stu .st{margin-left:auto;font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:5px}
+  .stu.ok{border-color:var(--teal-line);background:var(--teal-soft)}
+  .stu.ok .st{background:var(--teal);color:#fff}
+  .stu.absent{opacity:.62}
+  .stu.absent .st{background:var(--red-soft);color:var(--red-deep);border:1px solid var(--red-line)}
+  .stu.wait .st{background:var(--paper-2);color:var(--muted);border:1px solid var(--line-2)}
+
+  /* 权限矩阵 */
+  .matrix{width:100%;border-collapse:collapse;font-size:12px}
+  .matrix th{
+    font-family:var(--mono);font-size:9.5px;letter-spacing:1.1px;color:var(--muted);font-weight:500;
+    padding:9px 10px;border-bottom:2px solid var(--ink);text-align:center;
+  }
+  .matrix th:first-child{text-align:left}
+  .matrix td{padding:8px 10px;border-bottom:1px dashed var(--line);text-align:center}
+  .matrix td:first-child{text-align:left;color:var(--ink-2)}
+  .matrix tr:hover td{background:var(--card-2)}
+  .matrix .check{margin:0 auto}
+
+  /* 手机预览（小程序首页） */
+  .phone{
+    width:260px;border:8px solid #1b1917;border-radius:26px;background:var(--paper);overflow:hidden;
+    box-shadow:0 0 0 4px rgba(27,25,23,.1);
+  }
+  .phone .ph-top{height:26px;display:flex;align-items:center;justify-content:center;background:#1b1917;color:#8f8577;font-family:var(--mono);font-size:9px;letter-spacing:1px}
+  .phone .ph-body{padding:10px;display:flex;flex-direction:column;gap:8px;height:472px;overflow:auto}
+  .m-banner{height:96px;border-radius:12px;background:var(--red);position:relative;display:grid;place-items:center;color:#fff8f2;font-family:var(--serif);font-size:15px;letter-spacing:2px}
+  .m-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;gap:8px;align-items:center}
+  .m-card .th{width:48px;height:48px;border-radius:8px;flex:0 0 auto;background:var(--teal)}
+  .m-card .nm{font-size:11.5px;font-weight:600}
+  .m-card .sb{font-size:9px;color:var(--muted);margin-top:2px;font-family:var(--mono)}
+  .m-row{display:flex;gap:8px}
+  .m-row > div{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center;font-size:10px;color:var(--muted)}
+  .m-row b{display:block;font-family:var(--serif);font-size:17px;color:var(--ink);margin-bottom:2px}
+
+  /* ================= 课程管理 ================= */
+  .cat-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:13px;align-items:start}
+  .course-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+  .cover .lv{left:11px;top:11px}
+  .cover .ct{bottom:11px;right:12px}
+
+  /* ================= 排期管理 · 周历 ================= */
+  .occ{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+  .occ b{color:var(--gold);font-size:11px}
+  .occ-track{width:66px;height:4px;border-radius:3px;background:var(--paper-2);overflow:hidden}
+  .occ-track i{display:block;height:100%;border-radius:3px;background:var(--gold)}
+  .cal-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:3px 17px 10px;flex-wrap:wrap}
+  .week-label{display:flex;align-items:baseline;gap:10px}
+  .week-label b{font-family:var(--serif);font-size:17px;letter-spacing:1px}
+  .week-label span{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .nav-group{display:flex;align-items:center;gap:6px}
+  .legend{display:flex;gap:15px;padding:0 17px 10px;color:var(--muted);font-size:11px;flex-wrap:wrap;align-items:center}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .week-wrap{padding:0 17px 16px;overflow-x:auto}
+  .week-grid{display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr));min-width:900px;border-top:1px solid var(--line)}
+  .head-cell{padding:7px 5px 6px;text-align:center;border-bottom:2px solid var(--ink);background:var(--card)}
+  .head-cell .d{font-family:var(--serif);font-size:11px;color:var(--muted);letter-spacing:3px}
+  .head-cell .n{font-family:var(--mono);font-size:15px;font-weight:600;margin-top:1px;color:var(--ink-2)}
+  .head-cell .c{font-family:var(--mono);font-size:9.5px;color:#b3a893;margin-top:2px}
+  .head-cell.today{background:var(--red-soft)}
+  .head-cell.today .d{color:var(--red)}
+  .head-cell.today .n{color:#fff;background:var(--red);width:24px;height:24px;line-height:24px;border-radius:7px;margin:1px auto 0;box-shadow:2px 2px 0 rgba(184,149,106,.35)}
+  .head-cell.today .c{color:var(--red);opacity:.8}
+  .time-col{border-right:1px solid var(--line);padding-top:8px}
+  .time-col .h{height:43px;font-family:var(--mono);font-size:10px;color:#a89d8d;text-align:right;padding-right:8px;transform:translateY(-7px)}
+  .day-col{position:relative;border-right:1px dashed #ece3d4;height:516px;
+    background:repeating-linear-gradient(to bottom,transparent 0,transparent 42px,rgba(227,217,200,.55) 42px,rgba(227,217,200,.55) 43px)}
+  .day-col:last-child{border-right:none}
+  .day-col.weekend{background-color:rgba(239,232,219,.42)}
+  .day-col.today{background-color:rgba(253,240,233,.6)}
+  .brk{position:absolute;left:0;right:0;top:150px;height:43px;z-index:1;pointer-events:none;
+    background:repeating-linear-gradient(135deg,rgba(27,25,23,.03) 0 4px,transparent 4px 9px);
+    border-top:1px dashed var(--line-2);border-bottom:1px dashed var(--line-2)}
+  .brk-tag{position:absolute;left:4px;top:158px;z-index:2;pointer-events:none;font-family:var(--mono);
+    font-size:9px;letter-spacing:1px;color:#a89d8d;background:var(--paper);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  .now-line{position:absolute;left:0;right:0;height:2px;background:var(--red);z-index:4}
+  .now-line::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;
+    background:var(--red);box-shadow:0 0 0 3px rgba(201,166,107,.18)}
+  .event{position:absolute;border-radius:10px;padding:4px 8px 4px 9px;overflow:hidden;cursor:pointer;
+    display:flex;flex-direction:column;background:var(--theme-soft);color:var(--theme-ink);
+    border:1px solid var(--theme-line);border-left:4px solid var(--theme);box-shadow:2px 2px 0 rgba(27,25,23,.07);
+    transition:transform .18s cubic-bezier(.22,.61,.36,1),box-shadow .18s;
+    animation:rise .38s cubic-bezier(.22,.61,.36,1) both}
+  .event > *{flex:0 0 auto}
+  @keyframes rise{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+  .event:hover{transform:translate(-1px,-3px);box-shadow:4px 6px 0 rgba(27,25,23,.08);z-index:8}
+  .event .t{font-family:var(--mono);font-size:9.5px;line-height:11px;opacity:.72;letter-spacing:.1px;padding-right:14px;white-space:nowrap;overflow:hidden}
+  .event .name{font-size:12px;line-height:15px;font-weight:700;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .event .meta{font-size:10px;line-height:12px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .event .foot{display:flex;align-items:center;gap:5px;margin-top:auto;padding-top:3px}
+  .event .bar{flex:1;height:3px;border-radius:3px;background:rgba(27,25,23,.1);overflow:hidden}
+  .event .bar i{display:block;height:100%;background:var(--theme);border-radius:3px}
+  .event .num{font-family:var(--mono);font-size:9px;opacity:.72;letter-spacing:-.2px}
+  .event .stamp{position:absolute;right:5px;top:4px;font-family:var(--serif);font-size:9.5px;font-weight:700;
+    padding:0 4px;border:1px solid currentColor;border-radius:5px;transform:rotate(-7deg);letter-spacing:1px;
+    background:rgba(255,253,249,.62)}
+  .event.short{padding:2px 6px 3px 8px}
+  .event.short .t{font-size:8px;line-height:10px}
+  .event.short .name{font-size:10.5px;line-height:13px;margin-top:1px}
+  .event.short .meta{display:none}
+  .event.short .foot{padding-top:2px}
+  .event.short .bar{height:2px}
+  .event.split{padding:3px 4px 3px 6px}
+  .event.split .t{padding-right:0;font-size:8.5px;line-height:10px}
+  .event.split .name{font-size:9.5px;white-space:normal;line-height:11.5px;margin-top:1px}
+  .event.split .meta,.event.split .stamp{display:none}
+  .event.split .foot{padding-top:2px}
+  .event.split .bar{height:2px}
+  .event.full{--theme:#d4a76a;--theme-soft:#f7efe0;--theme-line:#e6d4b0;--theme-ink:#b8894a}
+  .event.cancelled{background:repeating-linear-gradient(135deg,#f4f0e8 0 6px,#efeae0 6px 12px);
+    --theme:#ada396;--theme-line:#ddd4c4;--theme-ink:#8c8274;border-left-color:#ada396}
+  .event.cancelled .name{text-decoration:line-through;text-decoration-thickness:1px}
+  .event.done{--theme:#6f6a61;--theme-soft:#f3f0e9;--theme-line:#e0d8c9;--theme-ink:#6f6a61;opacity:.92}
+  .event.conflict{outline:2px dashed var(--red);outline-offset:-3px;z-index:5}
+  .ev-ballet{--theme:#c9a66b;--theme-soft:#f7f1e6;--theme-line:#e3d4b8;--theme-ink:#b8956a}
+  .ev-jazz{--theme:#d4a76a;--theme-soft:#f7efe0;--theme-line:#e6d4b0;--theme-ink:#b8894a}
+  .ev-modern{--theme:#7cb986;--theme-soft:#eaf5ec;--theme-line:#c8e2cd;--theme-ink:#5a9a66}
+  .ev-kids{--theme:#d9a7b0;--theme-soft:#f8edef;--theme-line:#ecd3d8;--theme-ink:#c08993}
+
+  /* ================= 教室管理 ================= */
+  .room-add{border:1px dashed var(--line-2);border-radius:14px;background:var(--paper-2);
+    display:flex;align-items:center;justify-content:center;gap:9px;min-height:78px;
+    color:var(--muted);cursor:pointer;transition:.18s}
+  .room-add:hover{border-color:var(--red);color:var(--red-deep);background:var(--red-soft)}
+  .room-add b{font-family:var(--serif);font-size:15px;letter-spacing:1px;font-weight:700}
+  .room-add span{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+  .occ-line{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-size:10.5px;color:var(--muted);font-family:var(--mono);margin:9px 0 5px}
+
+  /* ================= 预约管理 ================= */
+  .why{font-size:11px;color:var(--muted);line-height:1.5;max-width:170px}
+  .cell-card b{display:block;font-weight:600}
+  .cell-card .sb{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+
+  /* ================= 签到点名 ================= */
+  .roll-course{display:flex;align-items:center;gap:16px;padding:14px 18px;flex-wrap:wrap}
+  .roll-course .tt{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:1px;
+    display:flex;align-items:center;gap:9px}
+  .roll-meta{font-size:11.5px;color:var(--muted);margin-top:4px;font-family:var(--mono);letter-spacing:.2px}
+  .roll-nums{display:flex;gap:8px;margin-left:auto}
+  .roll-num{min-width:64px;padding:5px 10px 6px;border:1px solid var(--line);border-radius:10px;
+    background:var(--paper);text-align:center}
+  .roll-num b{display:block;font-family:var(--serif);font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums}
+  .roll-num span{font-size:9.5px;color:var(--muted);letter-spacing:1.2px}
+  .roll-num.teal b{color:var(--teal)}
+  .roll-num.gold b{color:var(--gold)}
+  .roll-num.red b{color:var(--red-deep)}
+  .roll-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:11px 16px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+  .roll-grid{grid-template-columns:repeat(4,1fr);gap:10px;padding:16px}
+  .stu{padding:12px 13px}
+  .stu .avatar{width:34px;height:34px;font-size:13px}
+  .stu .nm{font-size:12.5px}
+  .stu .st{font-size:10px;padding:3px 8px;border-radius:6px}
+  .roll-legend{display:flex;gap:14px;align-items:center}
+  .roll-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+  /* ================= 人员 · 课时列 ================= */
+  .cell-hours{min-width:104px}
+  .cell-hours .hp{
+    font-family:var(--mono);font-size:10.5px;color:var(--muted-2);
+    margin-bottom:5px;white-space:nowrap;line-height:1.3;
+  }
+  .cell-hours .hp b{font-family:var(--mono);font-size:13px;color:var(--ink-2);font-weight:600;margin-right:2px}
+  .cell-hours .hp b.low{color:var(--red-deep)}
+  .cell-hours .progress{width:96px}
+
+  /* 教师卡 */
+  .tea-card{
+    background:var(--card);border:1px solid var(--line);border-radius:13px;padding:13px 14px;
+    box-shadow:var(--sh-1);transition:.2s;display:flex;flex-direction:column;gap:9px;
+  }
+  .tea-card:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .tea-card .avatar{width:36px;height:36px;font-size:14px}
+  .tea-card .desc{
+    font-size:11.5px;color:var(--ink-3);line-height:1.6;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .tea-card .foot{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    border-top:1px dashed var(--line);padding-top:9px;margin-top:auto;
+  }
+  .dash-add{
+    border:1px dashed var(--line-2);border-radius:13px;background:var(--paper-2);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    min-height:180px;color:var(--muted);cursor:pointer;transition:.18s;padding:16px;
+  }
+  .dash-add:hover{border-color:var(--red);color:var(--red-deep);background:var(--red-soft)}
+  .dash-add b{font-family:var(--serif);font-size:15px;letter-spacing:1px;font-weight:700}
+
+  /* ================= 角色权限 ================= */
+  .roles-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:13px;align-items:start}
+  .roles-layout .side-list{padding:6px 7px 9px}
+  .roles-layout .side-list .li{gap:8px}
+  .roles-layout .side-list .li .mono{font-size:11px;letter-spacing:-.2px}
+  .matrix td .cap{font-family:var(--mono);font-size:9px;color:var(--muted-2);letter-spacing:.2px;margin-top:2px}
+  .matrix td:last-child{border-right:none}
+  .matrix .check{display:inline-grid;margin:0;width:16px;height:16px;vertical-align:middle}
+  .perm-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding:11px 16px;border-top:1px dashed var(--line);font-size:11.5px;color:var(--muted);
+  }
+
+  /* ================= 卡产品 ================= */
+  .prod{display:flex;flex-direction:column;transition:.2s;cursor:pointer}
+  .prod:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .prod .top{
+    padding:12px 15px 10px;border-bottom:1px dashed var(--line);
+    display:flex;align-items:flex-start;justify-content:space-between;gap:9px;
+  }
+  .prod .pn{font-family:var(--serif);font-size:16.5px;font-weight:700;letter-spacing:1px;margin-top:7px}
+  .prod .bd{padding:10px 15px 12px;display:flex;flex-direction:column;gap:5px;flex:1}
+  .prod .pp{
+    font-family:var(--serif);font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-.5px;
+    color:var(--red-deep);font-variant-numeric:tabular-nums;margin-bottom:4px;
+  }
+  .prod .pp small{font-family:var(--sans);font-size:11px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:4px}
+  .prod .ft{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    border-top:1px dashed var(--line);padding:8px 12px 8px 15px;
+  }
+  .prod.off{background:repeating-linear-gradient(135deg,#f5f1e9 0 7px,#f0ece3 7px 14px)}
+  .prod.off .pp{color:var(--muted-2)}
+
+  /* ================= 小程序装修 ================= */
+  .home-layout{display:grid;grid-template-columns:224px minmax(0,1fr) 296px;gap:13px;align-items:start}
+  .mod{
+    display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;
+    font-size:12.5px;color:var(--ink-2);cursor:grab;transition:.15s;
+  }
+  .mod:hover{background:var(--paper-2)}
+  .mod.on{background:var(--red-soft);color:var(--red-deep);font-weight:600}
+  .mod .gr{font-family:var(--mono);font-size:12px;color:var(--muted-2);letter-spacing:-2px;flex:0 0 auto}
+  .mod.on .gr{color:var(--red)}
+  .mod .nm2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mod .switch{width:32px;height:18px}
+  .mod .switch::after{width:12px;height:12px}
+  .mod .switch.on::after{left:16px}
+  .editor-hint{
+    border:1px dashed var(--line-2);border-radius:11px;background:var(--paper);
+    min-height:196px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;color:var(--muted);text-align:center;padding:22px 26px;
+  }
+  .editor-hint .mk{
+    width:44px;height:44px;border-radius:50%;border:1px dashed var(--line-2);display:grid;
+    place-items:center;font-family:var(--serif);font-size:17px;color:var(--muted-2);background:var(--card);
+  }
+  .editor-hint b{font-family:var(--serif);font-size:14.5px;color:var(--ink-2);letter-spacing:.8px}
+  .editor-hint p{font-size:11.5px;color:var(--muted);line-height:1.65;max-width:300px}
+  .phone-cap{font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;color:var(--muted);text-align:center;margin-bottom:2px}
+
+  /* ================= 机构设置 ================= */
+  .form-item .hint2{font-size:10.5px;color:var(--muted-2);line-height:1.5}
+  .logo-pick{
+    display:flex;align-items:center;gap:11px;height:62px;border:1px dashed var(--line-2);
+    border-radius:9px;background:var(--paper);padding:0 12px;
+  }
+  .logo-pick .seal{width:38px;height:38px;font-size:20px;border-radius:9px}
+  .foot-bar{
+    position:sticky;bottom:0;z-index:14;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;flex-wrap:wrap;padding:11px 16px;border:1px solid var(--line);border-radius:12px;
+    background:rgba(255,253,249,.97);
+    box-shadow:0 -3px 0 rgba(27,25,23,.06),var(--sh-1);
+  }
+</style>
+</head>
+<body data-app="admin" data-page="dashboard">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+
+      <!-- ================= 01 控制台 ================= -->
+      <section class="page on" id="page-dashboard">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">CONSOLE · 2026-12-21 星期一</div>
+            <h1>今日<em>概览</em></h1>
+            <div class="hero-desc">一句看清今天的盘子：谁在上课、谁在约课、哪里快满了。</div>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat s1"><div class="k"><i style="background:var(--red)"></i>总用户数</div><div class="v">1,286 <small>人</small></div></div>
+          <div class="stat s2"><div class="k"><i style="background:var(--teal)"></i>活跃课程</div><div class="v">24 <small>门</small></div></div>
+          <div class="stat s3"><div class="k"><i style="background:var(--gold)"></i>本月排期</div><div class="v">168 <small>节</small></div></div>
+          <div class="stat s4"><div class="k"><i style="background:var(--ink-2)"></i>本月预约</div><div class="v">742 <small>人次</small></div></div>
+        </div>
+
+        <div class="grid-12-8">
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">最近预约 <span class="no">LIVE</span></div>
+              </div>
+              <table class="tbl">
+                <thead><tr><th>学员</th><th>课程</th><th>时间</th><th>状态</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><div class="cell-user"><span class="avatar teal">林</span><div><div class="nm">林小满</div><div class="sb">STU-0231</div></div></div></td>
+                    <td class="strong">基础芭蕾</td><td class="num">今天 10:00–11:30</td>
+                    <td><span class="tag teal">已签到</span></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-user"><span class="avatar teal">周</span><div><div class="nm">周芷若</div><div class="sb">STU-0198</div></div></div></td>
+                    <td class="strong">爵士进阶</td><td class="num">今天 18:30–20:00</td>
+                    <td><span class="tag gold">待上课</span></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-user"><span class="avatar teal">陈</span><div><div class="nm">陈一诺</div><div class="sb">STU-0302</div></div></div></td>
+                    <td class="strong">现代舞</td><td class="num">明天 14:00–15:30</td>
+                    <td><span class="tag gold">待上课</span></td>
+                  </tr>
+                  <tr>
+                    <td><div class="cell-user"><span class="avatar teal">吴</span><div><div class="nm">吴柏舟</div><div class="sb">STU-0117</div></div></div></td>
+                    <td class="strong">儿童芭蕾</td><td class="num">明天 10:00–11:00</td>
+                    <td><span class="tag red">已取消</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">禁用教师 <span class="no">DISABLED</span></div>
+              </div>
+              <table class="tbl">
+                <thead><tr><th>姓名</th><th>手机号</th><th>专长</th><th class="right">操作</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td><div class="cell-user"><span class="avatar red">陈</span><div><div class="nm">陈思远</div></div></div></td>
+                    <td class="num">138****1122</td>
+                    <td>中国舞</td>
+                    <td><div class="row-actions"><span>启用</span></div></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 02 课程管理 ================= -->
+      <section class="page" id="page-courses">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">COURSES · 24 门在售</div>
+            <h1>课程<em>目录</em></h1>
+            <div class="hero-desc">按类型与舞种管理课程：调难度、改状态。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新增课程</button>
+          </div>
+        </div>
+
+        <div class="cat-layout">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">分类 <span class="no">FILTER</span></div></div>
+            <div class="sec-label" style="padding:11px 15px 3px">课程类型</div>
+            <div class="side-list">
+              <div class="li on">全部课程<em>24</em></div>
+              <div class="li">固定班<em>14</em></div>
+              <div class="li">单次课<em>6</em></div>
+              <div class="li">私教<em>3</em></div>
+              <div class="li">工作坊<em>1</em></div>
+            </div>
+            <div class="hr-dash" style="margin:6px 14px"></div>
+            <div class="sec-label" style="padding:8px 15px 3px">舞蹈分类</div>
+            <div class="side-list">
+              <div class="li on">全部舞种<em>24</em></div>
+              <div class="li">芭蕾<em>8</em></div>
+              <div class="li">爵士<em>5</em></div>
+              <div class="li">现代舞<em>4</em></div>
+              <div class="li">亲子 / 儿童<em>5</em></div>
+              <div class="li">中国舞<em>2</em></div>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="panel">
+              <div class="toolbar">
+                <div class="field search-field">⌕<input placeholder="搜索课程名称" /></div>
+                <div class="field" style="width:124px"><select><option>全部难度</option><option>入门</option><option>进阶</option><option>骨干</option></select></div>
+                <div class="field" style="width:112px"><select><option>全部状态</option><option>在售</option><option>停售</option></select></div>
+                <div class="hint">9 门 · 按更新时间倒序</div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <table class="tbl">
+                <thead>
+                  <tr>
+                    <th style="width:52px">序号</th>
+                    <th>课程名称</th>
+                    <th style="width:120px">难度等级</th>
+                    <th style="width:100px">课程状态</th>
+                    <th class="right" style="width:180px">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="num">01</td>
+                    <td class="strong">基础芭蕾</td>
+                    <td><span class="mono">★★★☆☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">02</td>
+                    <td class="strong">爵士进阶</td>
+                    <td><span class="mono">★★★★☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">03</td>
+                    <td class="strong">现代舞</td>
+                    <td><span class="mono">★★★★☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">04</td>
+                    <td class="strong">亲子舞蹈</td>
+                    <td><span class="mono">★☆☆☆☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">05</td>
+                    <td class="strong">儿童芭蕾</td>
+                    <td><span class="mono">★☆☆☆☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">06</td>
+                    <td class="strong">骨干组合</td>
+                    <td><span class="mono">★★★★★</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">07</td>
+                    <td class="strong">少儿启蒙</td>
+                    <td><span class="mono">★☆☆☆☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">08</td>
+                    <td class="strong">爵士入门</td>
+                    <td><span class="mono">★★☆☆☆</span></td>
+                    <td><span class="tag ink">停售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                  <tr>
+                    <td class="num">09</td>
+                    <td class="strong">中国舞身韵</td>
+                    <td><span class="mono">★★★★☆</span></td>
+                    <td><span class="tag teal">在售</span></td>
+                    <td><div class="row-actions"><span>编辑</span><span class="danger">删除</span></div></td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="pager">
+                <span>共 24 门课程 · 每页 9 条</span>
+                <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>›</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 03 排期管理 ================= -->
+      <section class="page" id="page-schedules">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">SCHEDULE · 2026 第 52 周</div>
+            <h1>排期<em>管理</em></h1>
+            <div class="hero-desc">按课程、教师、日期与状态筛选排期；预约进度由后端实时汇总。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新增排期</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">排期 <span class="no">SCHEDULE</span></div>
+            <div class="row" style="gap:8px">
+              <div class="seg" id="sch-seg">
+                <span class="on" onclick="schView('list')">列表</span>
+                <span onclick="schView('cal')">日历</span>
+              </div>
+              <button class="btn btn-sm">批量删除</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="field" style="width:196px">⌕<input placeholder="搜索课程名称" /></div>
+            <div class="field" style="width:132px"><select><option>全部教师</option><option>张老师</option><option>李老师</option><option>王老师</option><option>小羽毛test</option></select></div>
+            <div class="field" style="width:116px"><select><option>全部状态</option><option>待上课</option><option>上课中</option><option>已取消</option><option>已完成</option></select></div>
+            <div class="field" style="width:150px">◷<span class="ph">12-15 → 12-21</span></div>
+            <div class="hint">共 16 条</div>
+          </div>
+
+          <div id="sch-list">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:44px"><input type="checkbox" /></th>
+                <th style="width:52px">序号</th>
+                <th style="width:130px">课程</th>
+                <th style="width:100px">教师</th>
+                <th style="width:100px">教室</th>
+                <th style="width:110px">日期</th>
+                <th style="width:150px">时间</th>
+                <th style="width:130px">预约进度</th>
+                <th style="width:90px">状态</th>
+                <th class="right" style="width:160px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">01</td>
+                <td class="strong">基础芭蕾</td>
+                <td>张老师</td>
+                <td>A教室</td>
+                <td class="num">12-21 周一</td>
+                <td class="num">10:00–11:30</td>
+                <td><div class="progress" style="width:92px"><i style="width:60%"></i></div><span class="mono sm" style="color:var(--ink-2)">12 / 20</span></td>
+                <td><span class="tag teal">上课中</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">02</td>
+                <td class="strong">少儿启蒙</td>
+                <td>王老师</td>
+                <td>C教室</td>
+                <td class="num">12-21 周一</td>
+                <td class="num">14:00–15:00</td>
+                <td><div class="progress" style="width:92px"><i style="width:75%"></i></div><span class="mono sm" style="color:var(--ink-2)">9 / 12</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">03</td>
+                <td class="strong">骨干组合</td>
+                <td>小羽毛test</td>
+                <td>A教室</td>
+                <td class="num">12-21 周一</td>
+                <td class="num">19:20–20:50</td>
+                <td><div class="progress gold" style="width:92px"><i style="width:100%"></i></div><span class="mono sm" style="color:var(--ink-2)">20 / 20</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">04</td>
+                <td class="strong">基础芭蕾</td>
+                <td>张老师</td>
+                <td>A教室</td>
+                <td class="num">12-22 周二</td>
+                <td class="num">10:00–11:30</td>
+                <td><div class="progress" style="width:92px"><i style="width:80%"></i></div><span class="mono sm" style="color:var(--ink-2)">16 / 20</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">05</td>
+                <td class="strong">骨干组合</td>
+                <td>小羽毛test</td>
+                <td>A教室</td>
+                <td class="num">12-22 周二</td>
+                <td class="num">19:20–20:50</td>
+                <td><div class="progress gold" style="width:92px"><i style="width:100%"></i></div><span class="mono sm" style="color:var(--ink-2)">20 / 20</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">06</td>
+                <td class="strong">现代舞</td>
+                <td>李老师</td>
+                <td>B教室</td>
+                <td class="num">12-23 周三</td>
+                <td class="num">14:00–15:30</td>
+                <td><div class="progress" style="width:92px"><i style="width:40%"></i></div><span class="mono sm" style="color:var(--ink-2)">6 / 15</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">07</td>
+                <td class="strong">爵士进阶</td>
+                <td>李老师</td>
+                <td>B教室</td>
+                <td class="num">12-23 周三</td>
+                <td class="num">18:30–20:00</td>
+                <td><div class="progress gold" style="width:92px"><i style="width:100%"></i></div><span class="mono sm" style="color:var(--ink-2)">20 / 20</span></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">取消</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">08</td>
+                <td class="strong">现代舞</td>
+                <td>李老师</td>
+                <td>B教室</td>
+                <td class="num">12-26 周六</td>
+                <td class="num">14:00–15:30</td>
+                <td><div class="progress" style="width:92px"><i style="width:20%"></i></div><span class="mono sm" style="color:var(--ink-2)">3 / 15</span></td>
+                <td><span class="tag red">已取消</span></td>
+                <td><div class="row-actions"><span>编辑</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 16 条排期 · 已筛 8 条</span>
+            <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>›</span></div>
+          </div>
+          </div><!-- /sch-list -->
+
+          <!-- 日历视图 -->
+          <div id="sch-cal" style="display:none">
+            <div class="week-bar">
+              <div class="week-label">
+                <b>2026 第 52 周</b>
+                <span>12-15 周一 → 12-21 周日</span>
+              </div>
+              <div class="nav-group">
+                <button class="icon-btn">‹</button>
+                <button class="btn btn-sm">今天</button>
+                <button class="icon-btn">›</button>
+              </div>
+              <div class="legend">
+                <span><i style="background:var(--red)"></i>芭蕾</span>
+                <span><i style="background:var(--gold)"></i>爵士</span>
+                <span><i style="background:var(--teal)"></i>现代</span>
+                <span><i style="background:var(--plum)"></i>儿童</span>
+                <span><i style="background:var(--paper-3)"></i>已取消</span>
+              </div>
+            </div>
+
+            <div class="week-wrap">
+              <div class="week-grid">
+                <div class="head-cell"></div>
+                <div class="head-cell">周一<div class="hd-date">12-15</div></div>
+                <div class="head-cell">周二<div class="hd-date">12-16</div></div>
+                <div class="head-cell">周三<div class="hd-date">12-17</div></div>
+                <div class="head-cell">周四<div class="hd-date">12-18</div></div>
+                <div class="head-cell">周五<div class="hd-date">12-19</div></div>
+                <div class="head-cell">周六<div class="hd-date">12-20</div></div>
+                <div class="head-cell today">周日<div class="hd-date">12-21</div></div>
+
+                <!-- 09:00 行 -->
+                <div class="time-cell">09:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div>
+
+                <!-- 10:00 行 -->
+                <div class="time-cell">10:00</div>
+                <div class="day-cell">
+                  <div class="ev ev-ballet" style="height:78px">
+                    <div class="ev-t">基础芭蕾</div>
+                    <div class="ev-s">张老师 · A教室</div>
+                    <div class="ev-o">12 / 20</div>
+                  </div>
+                </div>
+                <div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell">
+                  <div class="ev ev-jazz" style="height:60px">
+                    <div class="ev-t">爵士进阶</div>
+                    <div class="ev-s">李老师 · B教室</div>
+                    <div class="ev-o">20 / 20 <span class="full">满</span></div>
+                  </div>
+                </div>
+
+                <!-- 11:00 -->
+                <div class="time-cell">11:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div>
+
+                <!-- 12:00 午休 -->
+                <div class="time-cell">12:00</div>
+                <div class="day-cell lunch"></div><div class="day-cell lunch"></div><div class="day-cell lunch"></div>
+                <div class="day-cell lunch"></div><div class="day-cell lunch"></div><div class="day-cell lunch"></div>
+                <div class="day-cell lunch"></div>
+
+                <!-- 13:00 -->
+                <div class="time-cell">13:00</div>
+                <div class="day-cell lunch"></div><div class="day-cell lunch"></div><div class="day-cell lunch"></div>
+                <div class="day-cell lunch"></div><div class="day-cell lunch"></div><div class="day-cell lunch"></div>
+                <div class="day-cell lunch"></div>
+
+                <!-- 14:00 -->
+                <div class="time-cell">14:00</div>
+                <div class="day-cell">
+                  <div class="ev ev-kids" style="height:52px">
+                    <div class="ev-t">少儿启蒙</div>
+                    <div class="ev-s">王老师 · C教室</div>
+                    <div class="ev-o">9 / 12</div>
+                  </div>
+                </div>
+                <div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell">
+                  <div class="ev ev-modern" style="height:78px">
+                    <div class="ev-t">现代舞</div>
+                    <div class="ev-s">李老师 · B教室</div>
+                    <div class="ev-o">3 / 15</div>
+                  </div>
+                </div>
+
+                <!-- 15:00 -->
+                <div class="time-cell">15:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div>
+
+                <!-- 16:00 -->
+                <div class="time-cell">16:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div>
+
+                <!-- 17:00 -->
+                <div class="time-cell">17:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div>
+
+                <!-- 18:00 -->
+                <div class="time-cell">18:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell">
+                  <div class="ev ev-ballet" style="height:78px">
+                    <div class="ev-t">基础芭蕾</div>
+                    <div class="ev-s">张老师 · A教室</div>
+                    <div class="ev-o">16 / 20</div>
+                  </div>
+                </div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+
+                <!-- 19:00 -->
+                <div class="time-cell">19:00</div>
+                <div class="day-cell">
+                  <div class="ev ev-ballet" style="height:78px">
+                    <div class="ev-t">骨干组合</div>
+                    <div class="ev-s">小羽毛test · A教室</div>
+                    <div class="ev-o">20 / 20 <span class="full">满</span></div>
+                  </div>
+                </div>
+                <div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+
+                <!-- 20:00 -->
+                <div class="time-cell">20:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+
+                <!-- 21:00 -->
+                <div class="time-cell">21:00</div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+                <div class="day-cell"></div><div class="day-cell"></div><div class="day-cell"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 04 教室管理 ================= -->
+      <section class="page" id="page-classrooms">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">CLASSROOM · 3 间在用</div>
+            <h1>教室<em>资源</em></h1>
+            <div class="hero-desc">维护教室编码、位置与设备清单；排期时用于冲突校验。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新增教室</button>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="room-card">
+            <div class="ph cv-teal"><b>A 教室</b><span class="code">A-101</span></div>
+            <div class="bd">
+              <div class="row between">
+                <div class="serif" style="font-size:15px;font-weight:700;letter-spacing:.8px">大排练厅</div>
+                <span class="tag teal">正常</span>
+              </div>
+              <div class="small muted mt6">3F 东侧</div>
+              <div class="devices"><span>整墙镜子</span><span>固定把杆</span><span>音响</span><span>投影</span><span>灯光</span></div>
+              <div class="mt10 row-actions"><span>编辑</span><span>维护</span><span class="danger">删除</span></div>
+            </div>
+          </div>
+
+          <div class="room-card">
+            <div class="ph cv-gold"><b>B 教室</b><span class="code">B-102</span></div>
+            <div class="bd">
+              <div class="row between">
+                <div class="serif" style="font-size:15px;font-weight:700;letter-spacing:.8px">综合教室</div>
+                <span class="tag teal">正常</span>
+              </div>
+              <div class="small muted mt6">2F 中庭</div>
+              <div class="devices"><span>镜子</span><span>活动把杆</span><span>音响</span><span>瑜伽垫</span></div>
+              <div class="mt10 row-actions"><span>编辑</span><span>维护</span><span class="danger">删除</span></div>
+            </div>
+          </div>
+
+          <div class="room-card">
+            <div class="ph cv-plum"><b>C 教室</b><span class="code">C-201</span></div>
+            <div class="bd">
+              <div class="row between">
+                <div class="serif" style="font-size:15px;font-weight:700;letter-spacing:.8px">少儿教室</div>
+                <span class="tag gold">维护中</span>
+              </div>
+              <div class="small muted mt6">2F 西侧</div>
+              <div class="devices"><span>矮镜</span><span>低把杆</span><span>软垫</span><span>灯光</span><span>投影</span></div>
+              <div class="mt10 row-actions"><span>编辑</span><span>启用</span><span class="danger">删除</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 05 预约管理 ================= -->
+      <section class="page" id="page-bookings">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">BOOKING · 本月 742 人次</div>
+            <h1>预约<em>流水</em></h1>
+            <div class="hero-desc">按学员与状态查预约；取消与回补规则由后端统一执行。</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="field search-field">⌕<input placeholder="学员姓名 / 手机号 / 卡号" /></div>
+            <div class="field" style="width:118px"><select><option>全部状态</option><option>待上课</option><option>已签到</option><option>已完成</option><option>已取消</option></select></div>
+            <div class="hint">共 128 条 · 1 页 10 条</div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:52px">序号</th><th>学员</th><th>课程 · 排期</th><th>状态</th>
+                <th>会员卡</th><th>来源</th><th>取消原因</th><th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">01</td>
+                <td><div class="cell-user"><span class="avatar teal">林</span><div><div class="nm">林小满</div><div class="sb">STU-0231</div></div></div></td>
+                <td><div class="strong">基础芭蕾</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">今天 10:00 · A教室</div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>完成</span><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">02</td>
+                <td><div class="cell-user"><span class="avatar teal">周</span><div><div class="nm">周芷若</div><div class="sb">STU-0198</div></div></div></td>
+                <td><div class="strong">爵士进阶</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">今天 18:30 · B教室</div></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="cell-card"><b>30 次卡</b></div></td>
+                <td><span class="tag plain ink">后台代约</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>签到</span><span class="danger">代取消</span><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">03</td>
+                <td><div class="cell-user"><span class="avatar teal">陈</span><div><div class="nm">陈一诺</div><div class="sb">STU-0302</div></div></div></td>
+                <td><div class="strong">现代舞</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">明天 14:00 · B教室</div></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>签到</span><span class="danger">代取消</span><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">04</td>
+                <td><div class="cell-user"><span class="avatar teal">吴</span><div><div class="nm">吴柏舟</div><div class="sb">STU-0117</div></div></div></td>
+                <td><div class="strong">儿童芭蕾</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">明天 10:00 · C教室</div></td>
+                <td><span class="tag red">已取消</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">学员提前 4h 取消，已回补 1 次</span></td>
+                <td><div class="row-actions"><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">05</td>
+                <td><div class="cell-user"><span class="avatar teal">赵</span><div><div class="nm">赵予安</div><div class="sb">STU-0402</div></div></div></td>
+                <td><div class="strong">骨干组合</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">今天 19:20 · A教室</div></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="cell-card"><b>季卡 · 不限次</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>签到</span><span class="danger">代取消</span><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">06</td>
+                <td><div class="cell-user"><span class="avatar teal">沈</span><div><div class="nm">沈亦舟</div><div class="sb">STU-0288</div></div></div></td>
+                <td><div class="strong">亲子舞蹈</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">周六 09:00 · C教室</div></td>
+                <td><span class="tag ink">已完成</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td><span class="tag plain ink">教师代约</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">07</td>
+                <td><div class="cell-user"><span class="avatar teal">苏</span><div><div class="nm">苏晚</div><div class="sb">STU-0033</div></div></div></td>
+                <td><div class="strong">爵士入门</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">周三 18:00 · B教室</div></td>
+                <td><span class="tag red">已取消</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="tag plain ink">后台代约</span></td>
+                <td><span class="why">教室调整，机构取消并全额回补</span></td>
+                <td><div class="row-actions"><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">08</td>
+                <td><div class="cell-user"><span class="avatar teal">何</span><div><div class="nm">何知微</div><div class="sb">STU-0316</div></div></div></td>
+                <td><div class="strong">少儿启蒙</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">今天 14:00 · C教室</div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>完成</span><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">09</td>
+                <td><div class="cell-user"><span class="avatar teal">顾</span><div><div class="nm">顾南乔</div><div class="sb">STU-0371</div></div></div></td>
+                <td><div class="strong">儿童芭蕾</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">周四 10:00 · C教室</div></td>
+                <td><span class="tag ink">已完成</span></td>
+                <td><div class="cell-card"><b>30 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>点名</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">10</td>
+                <td><div class="cell-user"><span class="avatar teal">唐</span><div><div class="nm">唐棠</div><div class="sb">STU-0264</div></div></div></td>
+                <td><div class="strong">亲子舞蹈</div><div class="sb muted" style="font-family:var(--mono);font-size:10px">周五 10:00 · C教室</div></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td><span class="tag plain ink">小程序</span></td>
+                <td><span class="why">—</span></td>
+                <td><div class="row-actions"><span>签到</span><span class="danger">代取消</span><span>点名</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 128 条预约 · 已筛 10 条</span>
+            <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>16</span><span>›</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 06 签到点名 ================= -->
+      <section class="page" id="page-roll-call">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">ROLL CALL · 12-21 周一 10:00</div>
+            <h1>签到<em>点名</em></h1>
+            <div class="hero-desc">前台与教师共用：按学员逐一代签到或完成，结束后由后端统一扣次。</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="roll-course">
+            <div>
+              <div class="tt">基础芭蕾 <span class="tag teal plain" style="font-size:10px">上课中</span></div>
+              <div class="roll-meta">张老师 · A 教室 · 10:00–11:30 · 90min · L1 入门</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">到课名单 <span class="no">16 / 16</span></div>
+            <div class="row" style="gap:8px">
+              <div class="field" style="width:180px;height:30px">⌕<input placeholder="搜索学员姓名" /></div>
+            </div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:52px">序号</th>
+                <th>学员</th>
+                <th style="width:110px">预约状态</th>
+                <th>会员卡</th>
+                <th style="width:150px">签到时间</th>
+                <th class="right" style="width:160px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">01</td>
+                <td><div class="cell-user"><span class="avatar teal">林</span><div><div class="nm">林小满</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">10:02</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">02</td>
+                <td><div class="cell-user"><span class="avatar teal">周</span><div><div class="nm">周芷若</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>30 次卡</b></div></td>
+                <td class="num">10:05</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">03</td>
+                <td><div class="cell-user"><span class="avatar teal">陈</span><div><div class="nm">陈一诺</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td class="num">09:58</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">04</td>
+                <td><div class="cell-user"><span class="avatar teal">吴</span><div><div class="nm">吴柏舟</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">10:01</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">05</td>
+                <td><div class="cell-user"><span class="avatar teal">赵</span><div><div class="nm">赵予安</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>季卡 · 不限次</b></div></td>
+                <td class="num">09:55</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">06</td>
+                <td><div class="cell-user"><span class="avatar teal">沈</span><div><div class="nm">沈亦舟</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td class="num">10:03</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">07</td>
+                <td><div class="cell-user"><span class="avatar teal">苏</span><div><div class="nm">苏晚</div></div></div></td>
+                <td><span class="tag gold">待上课</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="muted">—</span></td>
+                <td><div class="row-actions"><span>代签到</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">08</td>
+                <td><div class="cell-user"><span class="avatar teal">何</span><div><div class="nm">何知微</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">10:12</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">09</td>
+                <td><div class="cell-user"><span class="avatar teal">顾</span><div><div class="nm">顾南乔</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">10:00</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">10</td>
+                <td><div class="cell-user"><span class="avatar teal">唐</span><div><div class="nm">唐棠</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td class="num">09:57</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">11</td>
+                <td><div class="cell-user"><span class="avatar teal">郑</span><div><div class="nm">郑斯年</div></div></div></td>
+                <td><span class="tag red">已取消</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td><span class="muted">—</span></td>
+                <td><div class="row-actions"></div></td>
+              </tr>
+              <tr>
+                <td class="num">12</td>
+                <td><div class="cell-user"><span class="avatar teal">温</span><div><div class="nm">温叙</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>季卡 · 不限次</b></div></td>
+                <td class="num">10:04</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">13</td>
+                <td><div class="cell-user"><span class="avatar teal">白</span><div><div class="nm">白露</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">09:59</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">14</td>
+                <td><div class="cell-user"><span class="avatar teal">许</span><div><div class="nm">许清和</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>10 次卡</b></div></td>
+                <td class="num">10:06</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">15</td>
+                <td><div class="cell-user"><span class="avatar teal">江</span><div><div class="nm">江晏</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>20 次卡</b></div></td>
+                <td class="num">10:02</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">16</td>
+                <td><div class="cell-user"><span class="avatar teal">邵</span><div><div class="nm">邵一禾</div></div></div></td>
+                <td><span class="tag teal">已签到</span></td>
+                <td><div class="cell-card"><b>30 次卡</b></div></td>
+                <td class="num">09:56</td>
+                <td><div class="row-actions"><span>完成</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 16 位学员</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 07 学员管理 ================= -->
+      <section class="page" id="page-students">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">STUDENTS · 共 1,024 人</div>
+            <h1>学员<em>档案</em></h1>
+            <div class="hero-desc">学员由小程序注册或前台代建；状态由后端统一管理。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新增学员</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="field search-field">⌕<input placeholder="学员姓名 / 手机号 / 学员编号" /></div>
+            <div class="field" style="width:124px"><select><option>全部状态</option><option>正常</option><option>禁用</option></select></div>
+            <div class="hint">共 1,024 人 · 按加入时间倒序</div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:52px">序号</th>
+                <th style="width:196px">学员</th>
+                <th style="width:132px">手机号</th>
+                <th style="width:112px">加入时间</th>
+                <th style="width:104px">状态</th>
+                <th class="right" style="width:200px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">01</td>
+                <td><div class="cell-user"><span class="avatar teal">林</span><div><div class="nm">林小满</div><div class="sb">STU-0231</div></div></div></td>
+                <td class="num">138****6201</td>
+                <td class="num">2026-03-11</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">02</td>
+                <td><div class="cell-user"><span class="avatar teal">周</span><div><div class="nm">周芷若</div><div class="sb">STU-0198</div></div></div></td>
+                <td class="num">139****4417</td>
+                <td class="num">2026-01-22</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">03</td>
+                <td><div class="cell-user"><span class="avatar teal">陈</span><div><div class="nm">陈一诺</div><div class="sb">STU-0302</div></div></div></td>
+                <td class="num">137****8830</td>
+                <td class="num">2026-05-06</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">04</td>
+                <td><div class="cell-user"><span class="avatar teal">吴</span><div><div class="nm">吴柏舟</div><div class="sb">STU-0117</div></div></div></td>
+                <td class="num">135****2294</td>
+                <td class="num">2025-11-14</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">05</td>
+                <td><div class="cell-user"><span class="avatar teal">赵</span><div><div class="nm">赵予安</div><div class="sb">STU-0402</div></div></div></td>
+                <td class="num">186****7731</td>
+                <td class="num">2026-02-03</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">06</td>
+                <td><div class="cell-user"><span class="avatar teal">沈</span><div><div class="nm">沈亦舟</div><div class="sb">STU-0288</div></div></div></td>
+                <td class="num">133****5028</td>
+                <td class="num">2025-09-28</td>
+                <td><span class="tag red">已禁用</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>启用</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">07</td>
+                <td><div class="cell-user"><span class="avatar teal">苏</span><div><div class="nm">苏晚</div><div class="sb">STU-0033</div></div></div></td>
+                <td class="num">189****1166</td>
+                <td class="num">2025-08-19</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">08</td>
+                <td><div class="cell-user"><span class="avatar teal">何</span><div><div class="nm">何知微</div><div class="sb">STU-0316</div></div></div></td>
+                <td class="num">156****9120</td>
+                <td class="num">2026-04-17</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 1,024 位学员 · 已筛 8 条 · 每页 20 条</span>
+            <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>52</span><span>›</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 08 教师管理 ================= -->
+      <section class="page" id="page-teachers">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">TEACHERS · 5 位在职</div>
+            <h1>教师<em>团队</em></h1>
+            <div class="hero-desc">教师账号与用户管理联动；此处维护教师基本信息与状态。</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="field search-field">⌕<input placeholder="搜索教师姓名 / 手机号" /></div>
+            <div class="field" style="width:124px"><select><option>全部状态</option><option>正常</option><option>禁用</option></select></div>
+            <div class="hint">共 5 位教师</div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:52px">序号</th>
+                <th style="width:92px">头像</th>
+                <th>姓名</th>
+                <th style="width:140px">教师编号</th>
+                <th style="width:132px">手机号</th>
+                <th style="width:90px">状态</th>
+                <th style="width:120px">加入时间</th>
+                <th class="right" style="width:160px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">01</td>
+                <td><span class="avatar red">张</span></td>
+                <td class="strong">张婉清</td>
+                <td class="num">TCH-001</td>
+                <td class="num">138****6621</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2024-09-06</td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">02</td>
+                <td><span class="avatar red">李</span></td>
+                <td class="strong">李昀泽</td>
+                <td class="num">TCH-002</td>
+                <td class="num">139****2043</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2024-09-06</td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">03</td>
+                <td><span class="avatar red">王</span></td>
+                <td class="strong">王恬</td>
+                <td class="num">TCH-003</td>
+                <td class="num">137****7788</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2024-10-18</td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">04</td>
+                <td><span class="avatar red">徐</span></td>
+                <td class="strong">徐怀山</td>
+                <td class="num">TCH-004</td>
+                <td class="num">186****3390</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2025-03-12</td>
+                <td><div class="row-actions"><span>编辑</span><span class="danger">禁用</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">05</td>
+                <td><span class="avatar red">羽</span></td>
+                <td class="strong">小羽毛test</td>
+                <td class="num">TCH-005</td>
+                <td class="num">135****9014</td>
+                <td><span class="tag red">已禁用</span></td>
+                <td class="num">2025-06-01</td>
+                <td><div class="row-actions"><span>编辑</span><span>启用</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 5 位教师</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 09 用户管理 ================= -->
+      <section class="page" id="page-users">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">USERS · 1,286 个账号</div>
+            <h1>用户<em>账号</em></h1>
+            <div class="hero-desc">账号承载登录与角色绑定，学员档案、教师档案各自关联用户；禁用后立即失效并清空权限缓存。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新建账号</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="toolbar">
+            <div class="field search-field">⌕<input placeholder="关键字：姓名 / 手机号 / 登录名" /></div>
+            <div class="field" style="width:136px"><select><option>全部角色</option><option>超级管理员</option><option>教务管理员</option><option>教师</option><option>学员</option></select></div>
+            <div class="field" style="width:118px"><select><option>全部状态</option><option>正常</option><option>已禁用</option></select></div>
+            <div class="hint">共 1,286 个账号 · 8 条 / 页</div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:52px">序号</th>
+                <th style="width:184px">用户</th>
+                <th style="width:128px">手机号</th>
+                <th style="width:230px">角色</th>
+                <th style="width:110px">微信绑定</th>
+                <th style="width:112px">注册时间</th>
+                <th style="width:96px">状态</th>
+                <th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">01</td>
+                <td><div class="cell-user"><span class="avatar red">高</span><div><div class="nm">高离</div><div class="sb">UID-0001</div></div></div></td>
+                <td class="num">138****0012</td>
+                <td><span class="tag red">超级管理员</span> <span class="tag ink">教务管理员</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2024-08-01</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">02</td>
+                <td><div class="cell-user"><span class="avatar">张</span><div><div class="nm">张婉清</div><div class="sb">UID-0013</div></div></div></td>
+                <td class="num">138****6621</td>
+                <td><span class="tag gold">教师</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2024-09-06</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">03</td>
+                <td><div class="cell-user"><span class="avatar">李</span><div><div class="nm">李昀泽</div><div class="sb">UID-0014</div></div></div></td>
+                <td class="num">139****2043</td>
+                <td><span class="tag gold">教师</span> <span class="tag ink">教务管理员</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2024-09-06</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">04</td>
+                <td><div class="cell-user"><span class="avatar">王</span><div><div class="nm">王恬</div><div class="sb">UID-0021</div></div></div></td>
+                <td class="num">137****7788</td>
+                <td><span class="tag gold">教师</span></td>
+                <td><span class="tag plain">未绑定</span></td>
+                <td class="num">2024-10-18</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">05</td>
+                <td><div class="cell-user"><span class="avatar">林</span><div><div class="nm">林悦（前台）</div><div class="sb">UID-0007</div></div></div></td>
+                <td class="num">136****5510</td>
+                <td><span class="tag ink">教务管理员</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2024-08-12</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">06</td>
+                <td><div class="cell-user"><span class="avatar">周</span><div><div class="nm">周敬（财务）</div><div class="sb">UID-0009</div></div></div></td>
+                <td class="num">189****3320</td>
+                <td><span class="tag ink">教务管理员</span></td>
+                <td><span class="tag plain">未绑定</span></td>
+                <td class="num">2024-08-20</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">07</td>
+                <td><div class="cell-user"><span class="avatar">林</span><div><div class="nm">林小满</div><div class="sb">UID-0231</div></div></div></td>
+                <td class="num">138****6201</td>
+                <td><span class="tag plum">学员</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2026-03-11</td>
+                <td><span class="tag teal">正常</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td class="num">08</td>
+                <td><div class="cell-user"><span class="avatar">苏</span><div><div class="nm">苏晚</div><div class="sb">UID-0033</div></div></div></td>
+                <td class="num">189****1166</td>
+                <td><span class="tag plum">学员</span></td>
+                <td><span class="tag teal plain">已绑定</span></td>
+                <td class="num">2025-08-19</td>
+                <td><span class="tag red">已禁用</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>重置密码</span><span>解绑微信</span><span class="danger">删除</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 1,286 个账号 · 已筛 8 条</span>
+            <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>161</span><span>›</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 10 角色权限 ================= -->
+      <section class="page" id="page-roles">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">RBAC · 4 个角色</div>
+            <h1>角色<em>权限</em></h1>
+            <div class="hero-desc">权限按角色存储，保存后对应账号的权限缓存自动失效；super_admin 为内置角色，不可修改或删除。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新建角色</button>
+          </div>
+        </div>
+
+        <div class="roles-layout">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">角色 <span class="no">4</span></div>
+            </div>
+            <div class="side-list">
+              <div class="li"><span class="mono">super_admin</span><em>1</em></div>
+              <div class="li on"><span class="mono">admin</span><em>3</em></div>
+              <div class="li"><span class="mono">teacher</span><em>5</em></div>
+              <div class="li"><span class="mono">student</span><em>1,024</em></div>
+            </div>
+          </div>
+
+          <div class="panel" style="min-width:0">
+            <div class="panel-head">
+              <div class="panel-title">admin 的权限 <span class="no">TREE</span></div>
+              <div class="row" style="gap:8px">
+                <button class="btn btn-sm btn-primary">保存变更</button>
+              </div>
+            </div>
+
+            <div class="card-pad">
+              <div class="perm-tree">
+                <div class="tree-node">
+                  <label><input type="checkbox" checked /> <b>系统管理</b></label>
+                  <div class="tree-children">
+                    <div class="tree-node"><label><input type="checkbox" checked /> 用户管理 <span class="cap mono xs muted">users</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" /> 角色权限 <span class="cap mono xs muted">roles</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 机构设置 <span class="cap mono xs muted">tenant</span></label></div>
+                  </div>
+                </div>
+                <div class="tree-node">
+                  <label><input type="checkbox" checked /> <b>教学管理</b></label>
+                  <div class="tree-children">
+                    <div class="tree-node"><label><input type="checkbox" checked /> 学员档案 <span class="cap mono xs muted">students</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 教师管理 <span class="cap mono xs muted">teachers</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 课程管理 <span class="cap mono xs muted">courses</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 排期管理 <span class="cap mono xs muted">schedules</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 教室资源 <span class="cap mono xs muted">classrooms</span></label></div>
+                  </div>
+                </div>
+                <div class="tree-node">
+                  <label><input type="checkbox" checked /> <b>预约与卡务</b></label>
+                  <div class="tree-children">
+                    <div class="tree-node"><label><input type="checkbox" checked /> 预约流水 <span class="cap mono xs muted">bookings</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 签到点名 <span class="cap mono xs muted">roll_call</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" /> 卡产品 <span class="cap mono xs muted">card_types</span></label></div>
+                    <div class="tree-node"><label><input type="checkbox" checked /> 会员卡 <span class="cap mono xs muted">membership_cards</span></label></div>
+                  </div>
+                </div>
+                <div class="tree-node">
+                  <label><input type="checkbox" /> <b>小程序装修</b></label>
+                  <div class="tree-children">
+                    <div class="tree-node"><label><input type="checkbox" /> 首页配置 <span class="cap mono xs muted">home_config</span></label></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 11 卡产品管理 ================= -->
+      <section class="page" id="page-card-types">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">CARD TYPES · 4 个在售产品</div>
+            <h1>卡<em>产品</em></h1>
+            <div class="hero-desc">产品定义计费口径与有效期；停售后不影响已售出的会员卡，仅阻止新发卡与续费。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新建产品</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">产品列表 <span class="no">LIST</span></div>
+            <div class="row" style="gap:8px">
+              <button class="btn btn-sm">批量删除</button>
+            </div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:44px"><input type="checkbox" /></th>
+                <th style="width:52px">序号</th>
+                <th>产品名称</th>
+                <th style="width:120px">计费方式</th>
+                <th style="width:90px">次数</th>
+                <th style="width:100px">有效天数</th>
+                <th style="width:100px">价格</th>
+                <th>适用课程</th>
+                <th style="width:90px">状态</th>
+                <th class="right" style="width:180px">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">01</td>
+                <td class="strong">10 次卡</td>
+                <td><span class="tag gold">次卡</span></td>
+                <td class="num">10</td>
+                <td class="num">90 天</td>
+                <td class="num">¥1,280</td>
+                <td>全部课程</td>
+                <td><span class="tag teal">在售</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>下架</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">02</td>
+                <td class="strong">20 次卡</td>
+                <td><span class="tag gold">次卡</span></td>
+                <td class="num">20</td>
+                <td class="num">180 天</td>
+                <td class="num">¥2,380</td>
+                <td>芭蕾 / 爵士 / 现代</td>
+                <td><span class="tag teal">在售</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>下架</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">03</td>
+                <td class="strong">月卡</td>
+                <td><span class="tag teal">期卡</span></td>
+                <td class="num">不限次</td>
+                <td class="num">30 天</td>
+                <td class="num">¥880</td>
+                <td>固定班（不含私教）</td>
+                <td><span class="tag teal">在售</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>下架</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num">04</td>
+                <td class="strong">季卡</td>
+                <td><span class="tag teal">期卡</span></td>
+                <td class="num">不限次</td>
+                <td class="num">90 天</td>
+                <td class="num">¥2,180</td>
+                <td>全部课程</td>
+                <td><span class="tag ink">停售</span></td>
+                <td><div class="row-actions"><span>编辑</span><span>上架</span><span class="danger">删除</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 4 个产品</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 12 会员卡管理 ================= -->
+      <section class="page" id="page-membership">
+        <div class="hero compact">
+          <div class="hero-left">
+            <div class="eyebrow">MEMBERSHIP · 650 张在库</div>
+            <h1>会员<em>卡</em></h1>
+            <div class="hero-desc">卡状态机与扣次、冻结、回补全部由后端 Service 执行；此处展示结果并支持前台发起冻结与作废。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn" data-drawer="d-card-log">卡片流水</button>
+            <button class="btn btn-primary">＋ 前台发卡</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">会员卡列表 <span class="no">LIST</span></div>
+            <div class="row" style="gap:8px">
+              <button class="btn btn-sm">批量作废</button>
+              <button class="btn btn-sm">批量删除</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="field search-field">⌕<input placeholder="会员卡号 / 学员姓名 / 手机号" /></div>
+            <div class="field" style="width:118px"><select><option>全部状态</option><option>未激活</option><option>正常</option><option>已冻结</option><option>已作废</option></select></div>
+            <div class="hint">共 650 张 · 按发卡时间倒序</div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th style="width:44px"><input type="checkbox" /></th>
+                <th style="width:152px">会员卡号</th>
+                <th style="width:126px">产品</th>
+                <th style="width:180px">学员</th>
+                <th style="width:100px">次数</th>
+                <th style="width:96px">状态</th>
+                <th style="width:112px">有效期至</th>
+                <th class="right">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000431</td>
+                <td><span class="tag gold plain">20 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">林</span><div><div class="nm">林小满</div><div class="sb">STU-0231</div></div></div></td>
+                <td class="num">20 次</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2026-12-31</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span class="danger">冻结</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000428</td>
+                <td><span class="tag gold plain">10 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">陈</span><div><div class="nm">陈一诺</div><div class="sb">STU-0302</div></div></div></td>
+                <td class="num">10 次</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2027-01-15</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span class="danger">冻结</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000411</td>
+                <td><span class="tag teal plain">季卡 · 不限次</span></td>
+                <td><div class="cell-user"><span class="avatar teal">赵</span><div><div class="nm">赵予安</div><div class="sb">STU-0402</div></div></div></td>
+                <td class="num">不限次</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2027-03-31</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span class="danger">冻结</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000397</td>
+                <td><span class="tag gold plain">20 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">郑</span><div><div class="nm">郑斯年</div><div class="sb">STU-0247</div></div></div></td>
+                <td class="num">20 次</td>
+                <td><span class="tag gold">已冻结</span></td>
+                <td class="num">2027-02-20</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span>解冻</span><span class="danger">作废</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000366</td>
+                <td><span class="tag gold plain">10 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">沈</span><div><div class="nm">沈亦舟</div><div class="sb">STU-0288</div></div></div></td>
+                <td class="num">10 次</td>
+                <td><span class="tag red">已作废</span></td>
+                <td class="num">2026-11-30</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span class="danger">删除</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000452</td>
+                <td><span class="tag teal plain">月卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">唐</span><div><div class="nm">唐棠</div><div class="sb">STU-0264</div></div></div></td>
+                <td class="num">不限次</td>
+                <td><span class="tag teal">正常</span></td>
+                <td class="num">2027-01-20</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span class="danger">冻结</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000461</td>
+                <td><span class="tag gold plain">10 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">苏</span><div><div class="nm">苏晚</div><div class="sb">STU-0033</div></div></div></td>
+                <td class="num">10 次</td>
+                <td><span class="tag ink">未激活</span></td>
+                <td class="num">2027-06-30</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span>激活</span><span class="danger">作废</span></div></td>
+              </tr>
+              <tr>
+                <td><input type="checkbox" /></td>
+                <td class="num strong">MC-2026-000318</td>
+                <td><span class="tag gold plain">20 次卡</span></td>
+                <td><div class="cell-user"><span class="avatar teal">吴</span><div><div class="nm">吴柏舟</div><div class="sb">STU-0117</div></div></div></td>
+                <td class="num">20 次</td>
+                <td><span class="tag gold">已冻结</span></td>
+                <td class="num">2026-12-01</td>
+                <td><div class="row-actions"><span data-drawer="d-card-log">流水</span><span>解冻</span><span class="danger">作废</span></div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="pager">
+            <span>共 650 张会员卡 · 已筛 8 条</span>
+            <div class="pages"><span>‹</span><span class="on">1</span><span>2</span><span>3</span><span>…</span><span>82</span><span>›</span></div>
+          </div>
+        </div>
+
+        <div class="mask"></div>
+        <aside class="drawer" id="d-card-log">
+          <div class="drawer-head">
+            <div>
+              <div class="drawer-title">卡片流水</div>
+              <div class="drawer-sub">MC-2026-000431 · 20 次卡 · 林小满</div>
+            </div>
+            <button class="icon-btn" data-close>✕</button>
+          </div>
+          <div class="drawer-body">
+            <div>
+              <div class="kv"><span>当前状态</span><b><span class="tag teal">正常</span></b></div>
+              <div class="kv"><span>总次数 / 已用 / 剩余</span><b class="mono">20 / 8 / 12</b></div>
+              <div class="kv"><span>发卡时间</span><b class="mono">2026-09-03 14:20</b></div>
+              <div class="kv"><span>有效期至</span><b class="mono">2026-12-31</b></div>
+            </div>
+
+            <div>
+              <div class="sec-label">变动记录 · 最近 6 条</div>
+              <div class="log"><span>12-21 10:02　到课扣次 · 基础芭蕾</span><b>−1 → 12</b></div>
+              <div class="log"><span>12-19 19:24　到课扣次 · 骨干组合</span><b>−1 → 13</b></div>
+              <div class="log"><span>12-18 09:40　预约取消 · 已回补</span><b>+1 → 14</b></div>
+              <div class="log"><span>12-18 09:12　预约锁定 · 基础芭蕾</span><b>−1 → 13</b></div>
+              <div class="log"><span>12-12 18:30　到课扣次 · 骨干组合</span><b>−1 → 14</b></div>
+              <div class="log"><span>09-03 14:20　前台发卡 · 20 次</span><b>+20 → 20</b></div>
+            </div>
+          </div>
+          <div class="drawer-foot">
+            <button class="btn">冻结</button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- ================= 13 小程序首页装修 ================= -->
+      <section class="page" id="page-home-config">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">MINIAPP HOME · 草稿 v12</div>
+            <h1>首页<em>装修</em></h1>
+            <div class="hero-desc">拖拽调整模块顺序，开关控制模块显隐；发布后小程序端 5 分钟内生效。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn" data-modal="home-preview">预览</button>
+            <button class="btn btn-primary">发布</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">首页模块列表 <span class="no">MODULES</span></div>
+            <div class="row" style="gap:8px">
+              <span class="card-sub">草稿 v12 / 已发布 v11</span>
+            </div>
+          </div>
+
+          <div class="card-pad">
+            <div class="note" style="margin-bottom:12px">拖拽左侧手柄可调整模块顺序，修改后点击右上角「发布」生效。</div>
+
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th style="width:50px">排序</th>
+                  <th style="width:140px">类型</th>
+                  <th>摘要</th>
+                  <th style="width:100px" class="center">是否启用</th>
+                  <th class="right" style="width:140px">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="center"><span class="gr">⠿</span></td>
+                  <td><span class="tag red">Banner 轮播</span></td>
+                  <td class="muted">已配置 3 张轮播图</td>
+                  <td class="center"><div class="switch on"></div></td>
+                  <td><div class="row-actions"><span data-drawer="d-home-edit">编辑</span><span>重置</span></div></td>
+                </tr>
+                <tr>
+                  <td class="center"><span class="gr">⠿</span></td>
+                  <td><span class="tag teal">师资团队</span></td>
+                  <td class="muted">已选 4 位教师</td>
+                  <td class="center"><div class="switch on"></div></td>
+                  <td><div class="row-actions"><span data-drawer="d-home-edit">编辑</span><span>重置</span></div></td>
+                </tr>
+                <tr>
+                  <td class="center"><span class="gr">⠿</span></td>
+                  <td><span class="tag gold">推荐课程</span></td>
+                  <td class="muted">已选 6 门课程</td>
+                  <td class="center"><div class="switch on"></div></td>
+                  <td><div class="row-actions"><span data-drawer="d-home-edit">编辑</span><span>重置</span></div></td>
+                </tr>
+                <tr>
+                  <td class="center"><span class="gr">⠿</span></td>
+                  <td><span class="tag plum">舞蹈视频</span></td>
+                  <td class="muted">未配置</td>
+                  <td class="center"><div class="switch"></div></td>
+                  <td><div class="row-actions"><span data-drawer="d-home-edit">编辑</span><span>重置</span></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="mask"></div>
+        <aside class="drawer" id="d-home-edit">
+          <div class="drawer-head">
+            <div>
+              <div class="drawer-title">编辑模块</div>
+              <div class="drawer-sub">Banner 轮播</div>
+            </div>
+            <button class="icon-btn" data-close>✕</button>
+          </div>
+          <div class="drawer-body">
+            <div>
+              <div class="sec-label">模块信息</div>
+              <div class="kv"><span>类型</span><b><span class="tag red">Banner 轮播</span></b></div>
+              <div class="kv"><span>是否启用</span><b><div class="switch on"></div></b></div>
+            </div>
+            <div>
+              <div class="sec-label">轮播图配置</div>
+              <div class="log"><span>图 1　冬季集训营 · 报名中</span><b>编辑</b></div>
+              <div class="log"><span>图 2　新学员 9.9 元体验课</span><b>编辑</b></div>
+              <div class="log"><span>图 3　教师团队介绍</span><b>编辑</b></div>
+            </div>
+          </div>
+          <div class="drawer-foot">
+            <button class="btn">取消</button>
+            <button class="btn btn-primary">保存</button>
+          </div>
+        </aside>
+
+        <div class="modal" id="home-preview" style="max-width:360px">
+          <div class="modal-head">
+            <div class="modal-title">小程序首页预览</div>
+            <button class="icon-btn" data-close>✕</button>
+          </div>
+          <div class="modal-body" style="padding:20px;display:flex;justify-content:center">
+            <div class="phone">
+              <div class="ph-top">9:41　舞蹈云课堂</div>
+              <div class="ph-body">
+                <div class="m-banner">冬季集训营 · 报名中</div>
+                <div class="m-row">
+                  <div><b>128</b>在售课程</div>
+                  <div><b>46</b>本月课次</div>
+                </div>
+                <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">推荐课程</div>
+                <div class="m-card"><div class="th"></div><div><div class="nm">芭蕾入门班</div><div class="sb">周一 19:00 · 余 8 位</div></div></div>
+                <div class="m-card"><div class="th" style="background:var(--gold)"></div><div><div class="nm">爵士舞基础</div><div class="sb">周三 19:30 · 余 3 位</div></div></div>
+                <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">师资团队</div>
+                <div class="m-card"><div class="th" style="background:var(--plum)"></div><div><div class="nm">李老师</div><div class="sb">芭蕾 · 10 年教龄</div></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 14 机构设置 ================= -->
+      <section class="page" id="page-tenant">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">TENANT · 舞研社 · 朝阳店</div>
+            <h1>机构<em>设置</em></h1>
+            <div class="hero-desc">此处配置影响全部端展示与预约规则校验；机构标识（slug）用于多租户路由，一经创建不可修改。</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">基本信息 <span class="no">01</span></div><span class="card-sub">小程序 / 收银小票共用</span></div>
+          <div class="card-pad">
+            <div class="form-grid">
+              <div class="form-item">
+                <label>机构名称</label>
+                <input class="input" value="舞研社 · 朝阳店" />
+                <div class="hint2">显示于小程序首页顶部与订单页</div>
+              </div>
+              <div class="form-item">
+                <label>机构标识（slug）</label>
+                <input class="input mono" value="wuyanshe-chaoyang" readonly />
+                <div class="hint2">用于请求头 x-tenant-slug，创建后不可修改</div>
+              </div>
+              <div class="form-item">
+                <label>机构 Logo URL</label>
+                <input class="input" value="https://cdn.wuyanshe.studio/logo.png" />
+                <div class="hint2">建议 512 × 512 PNG，≤ 200KB</div>
+              </div>
+              <div class="form-item">
+                <label>联系电话</label>
+                <input class="input" value="010-8899 6621" />
+                <div class="hint2">用于学员端「联系门店」拨号</div>
+              </div>
+              <div class="form-item">
+                <label>联系邮箱</label>
+                <input class="input" value="hello@wuyanshe.studio" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title">预约规则 <span class="no">02</span></div><span class="card-sub">后端统一校验 · 前端仅提示</span></div>
+          <div class="card-pad">
+            <div class="form-grid">
+              <div class="form-item">
+                <label>可提前预约天数</label>
+                <select class="input"><option>14 天（当前）</option><option>7 天</option><option>30 天</option></select>
+                <div class="hint2">超出范围的排期在小程序端不可见</div>
+              </div>
+              <div class="form-item">
+                <label>取消规则</label>
+                <select class="input"><option>开课前 4 小时外可取消并回补</option><option>开课前 2 小时外可取消并回补</option><option>不可自助取消</option></select>
+              </div>
+              <div class="form-item">
+                <label>最低成课人数</label>
+                <input class="input mono" value="3" />
+                <div class="hint2">未达人数时，排期到期自动取消并全额回补</div>
+              </div>
+              <div class="form-item">
+                <label>自动取消时间</label>
+                <select class="input"><option>开课前 6 小时</option><option>开课前 12 小时</option><option>不自动取消</option></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="foot-bar">
+          <span class="small muted">未保存的修改在离开页面后丢弃；保存会写入审计日志。</span>
+          <div class="row" style="gap:8px">
+            <button class="btn btn-primary">保存设置</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<script>
+function schView(v){
+  const seg=document.getElementById('sch-seg');
+  if(seg){seg.querySelectorAll('span').forEach((s,i)=>s.classList.toggle('on',(v==='list'&&i===0)||(v==='cal'&&i===1)));}
+  const list=document.getElementById('sch-list');
+  const cal=document.getElementById('sch-cal');
+  if(list)list.style.display=v==='list'?'':'none';
+  if(cal)cal.style.display=v==='cal'?'':'none';
+}
+function schPick(el){
+  document.querySelectorAll('.sch-day').forEach(d=>d.classList.remove('on'));
+  el.classList.add('on');
+}
+</script>
+<script src="./stage.js"></script>
+</body>
+</html>

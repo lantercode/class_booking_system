@@ -137,12 +137,11 @@ class UserRepository(TenantAwareRepository[User]):
             count_query = count_query.where(User.status == status)
 
         # 添加多租户过滤（手动添加，因为 search 不是继承的方法）
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(User.tenant_id == tenant_id)
-            count_query = count_query.where(User.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(User.tenant_id == tenant_id)
+        count_query = count_query.where(User.tenant_id == tenant_id)
 
         # 排序
         base_query = base_query.order_by(User.created_at.desc())
@@ -188,11 +187,10 @@ class UserRepository(TenantAwareRepository[User]):
             query = query.where(User.id != exclude_id)
 
         # 添加租户过滤
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(User.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(User.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0
@@ -226,11 +224,10 @@ class UserRepository(TenantAwareRepository[User]):
         if exclude_id:
             query = query.where(User.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(User.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(User.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0

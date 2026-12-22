@@ -468,7 +468,6 @@ async def cleanup_idempotency_keys(
         if deleted < batch_size:
             break
 
-    print(f"[cleanup] 清理幂等记录: tenant={tenant_id} deleted={total}")
     logger.info(
         "[cleanup_idempotency_keys] tenant=%s retention_days=%s deleted=%s",
         tenant_id, retention_days, total,

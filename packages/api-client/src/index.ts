@@ -17,6 +17,13 @@ const TOKEN_KEY = 'token'
 const REFRESH_TOKEN_KEY = 'refreshToken'
 const API_BASE = '/api/v1'
 
+// F-1：并发 401 单飞。后端 refresh_token 已改为原子轮换（同一令牌只能兑换一次），
+// 若多个请求各自发起刷新，只有第一个会成功，其余会因 "Token 已失效" 把用户登出。
+// 这里用一个共享 Promise 让所有等待者复用同一次刷新。
+let refreshPromise: Promise<string | null> | null = null
+// 防止多个失败请求连续触发跳转登录
+let authClearing = false
+
 class ApiClient {
   private instance: AxiosInstance
 
@@ -66,27 +73,18 @@ class ApiClient {
             return Promise.reject(error)
           }
 
-          const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
+          originalRequest._retry = true
+          const accessToken = await this.refreshAccessToken()
 
-          if (refreshToken) {
-            originalRequest._retry = true
-            try {
-              const res = await axios.post(`${API_BASE}/auth/refresh-token`, {
-                refresh_token: refreshToken,
-              })
-
-              const { access_token, refresh_token } = res.data.data
-              localStorage.setItem(TOKEN_KEY, access_token)
-              localStorage.setItem(REFRESH_TOKEN_KEY, refresh_token)
-
-              originalRequest.headers.Authorization = `Bearer ${access_token}`
-              return this.instance(originalRequest)
-            } catch {
-              this.clearAuth()
-            }
-          } else {
+          if (!accessToken) {
             this.clearAuth()
+            return Promise.reject(error)
           }
+
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`
+          }
+          return this.instance(originalRequest)
         }
 
         return Promise.reject(error)
@@ -94,9 +92,51 @@ class ApiClient {
     )
   }
 
+  /** 获取新的 access_token；并发调用共享同一次刷新（单飞） */
+  private async refreshAccessToken(): Promise<string | null> {
+    if (!refreshPromise) {
+      refreshPromise = this.doRefresh().finally(() => {
+        refreshPromise = null
+      })
+    }
+    return refreshPromise
+  }
+
+  private async doRefresh(): Promise<string | null> {
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
+    if (!refreshToken) {
+      return null
+    }
+
+    try {
+      // 使用裸 axios，避免刷新请求本身再次进入 401 拦截器
+      const res = await axios.post(`${API_BASE}/auth/refresh-token`, {
+        refresh_token: refreshToken,
+      })
+
+      const { access_token, refresh_token } = res.data.data
+      localStorage.setItem(TOKEN_KEY, access_token)
+      localStorage.setItem(REFRESH_TOKEN_KEY, refresh_token)
+      return access_token
+    } catch {
+      // 多标签页场景：本页的共享 Promise 管不到其他标签页，
+      // 若凭证已被其他标签页轮换成功，回读最新 access_token 继续重放。
+      const latestAccessToken = localStorage.getItem(TOKEN_KEY)
+      const latestRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
+      if (latestAccessToken && latestRefreshToken && latestRefreshToken !== refreshToken) {
+        return latestAccessToken
+      }
+      return null
+    }
+  }
+
   private clearAuth() {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
+    if (authClearing) {
+      return
+    }
+    authClearing = true
     window.location.href = '/login'
   }
 

@@ -1,194 +1,201 @@
-"""
-Day 4 测试：多轮对话预约流程
+"""T-MA-05 / T-MA-06 多轮写操作测试：改期预约、管理会员卡。
 
-测试场景：
-  第1轮：用户说"帮我约瑜伽课"
-         → Agent 查排期 → 存状态 → 返回选项 [1] [2] [3]
-
-  第2轮：用户回复"1"
-         → Agent 从 Redis 取状态 → 解析选择 → 调用 create_booking → 清除状态 → 返回成功
-
-运行方式：
-  cd /Users/lixiang/Desktop/class_booking_system/apps/api
-  PYTHONPATH=src .venv/bin/python tests/test_multi_turn_booking.py
+通过 monkeypatch execute_tool 模拟 Service 层，验证：
+1. reschedule_booking 参数缺失时进入 collecting 多轮；
+2. collecting 状态下补充参数后进入 confirming_write；
+3. confirming_write 确认后调用工具，返回成功；
+4. pending_action 包含 display 字段（不进入令牌 payload）。
 """
 
-import asyncio
-import sys
-
-sys.path.insert(0, "src")
+import pytest
 
 from app.ai.agent.runtime import AgentRuntime
+from app.ai.mcp_server import ToolOutcome
 
 
-async def test_multi_turn_booking():
-    """测试多轮预约流程"""
+class FakeRedis:
+    def __init__(self):
+        self.store: dict[str, str] = {}
 
-    print("=" * 60)
-    print("🧪 Day 4 测试：多轮对话预约流程")
-    print("=" * 60)
+    async def get(self, key):
+        return self.store.get(key)
 
-    runtime = AgentRuntime(user_id=1, tenant_id=1)
-    session_id = "test_session_001"
+    async def set(self, key, value, nx=False, ex=None):
+        if nx and key in self.store:
+            return False
+        self.store[key] = value
+        return True
 
-    print("\n📌 第 1 轮：用户说「帮我约明天下午的瑜伽课」")
-    print("-" * 60)
+    async def delete(self, key):
+        self.store.pop(key, None)
 
-    response_1 = await runtime.chat(
-        user_input="帮我约明天下午的瑜伽课",
-        session_id=session_id,
+    async def eval(self, script, numkeys, *keys_and_args):
+        key = keys_and_args[0]
+        expected = keys_and_args[1] if len(keys_and_args) > 1 else None
+        if self.store.get(key) == expected:
+            self.store.pop(key, None)
+            return 1
+        return 0
+
+
+@pytest.fixture
+def runtime(monkeypatch):
+    rt = AgentRuntime(
+        redis_client=FakeRedis(),
+        user_id=100,
+        tenant_id=1,
     )
+    return rt
 
-    print(f"🤖 Agent 回复：\n{response_1}")
 
-    if "找到以下排期" in response_1 or "请回复数字" in response_1:
-        print("✅ 第 1 轮通过：成功展示排期选项")
-    else:
-        print(f"❌ 第 1 轮失败：预期显示选项，实际返回：\n{response_1}")
-        return False
+@pytest.mark.asyncio
+async def test_reschedule_requires_new_schedule_id_then_confirms(runtime, monkeypatch):
+    session_id = "sess-reschedule"
+    calls = []
 
-    print("\n📌 第 2 轮：用户回复「1」（选择第 1 个排期）")
-    print("-" * 60)
+    async def fake_execute_tool(trace, step, tool_name, arguments):
+        calls.append((tool_name, arguments))
+        if tool_name == "reschedule_booking":
+            return ToolOutcome("success", "改期成功")
+        return ToolOutcome("success", "ok")
 
-    response_2 = await runtime.chat(
-        user_input="1",
-        session_id=session_id,
-    )
+    monkeypatch.setattr(runtime, "_call_tool", fake_execute_tool)
+    # display 查询失败时回退到 ID 文案，不阻塞；用 async lambda 模拟
+    async def _fake_display(action, payload):
+        return None
+    monkeypatch.setattr(runtime, "_build_display", _fake_display)
 
-    print(f"🤖 Agent 回复：\n{response_2}")
-
-    if "预约成功" in response_2 or "✅" in response_2:
-        print("✅ 第 2 轮通过：成功创建预约")
-    else:
-        print(f"⚠️ 第 2 轮结果：\n{response_2}")
-        print("（可能是因为没有真实排期数据，或数据库未启动）")
-
-    print("\n📌 验证：状态是否已清除")
-    print("-" * 60)
-
+    # 第一轮：只给 booking_id，缺 new_schedule_id
+    reply = await runtime.chat(user_input="改期 1001", session_id=session_id)
+    assert "目标排期 ID" in reply
+    assert runtime.pending_action is None
     state = await runtime.session.get_state(session_id)
-    if not state:
-        print("✅ 状态已正确清除（Redis 中无残留状态）")
-    else:
-        print(f"❌ 状态未清除，残留：{state}")
-        return False
+    assert state["action"] == "collecting_reschedule"
+    assert state["booking_id"] == 1001
 
-    print("\n" + "=" * 60)
-    print("🎉 多轮对话测试完成！")
-    print("=" * 60)
+    # 第二轮：补充 new_schedule_id → 进入确认
+    reply = await runtime.chat(user_input="2002", session_id=session_id)
+    assert "确认改期" in reply
+    assert runtime.pending_action is not None
+    assert runtime.pending_action["action"] == "reschedule_booking"
+    assert runtime.pending_action["payload"] == {
+        "booking_id": 1001,
+        "new_schedule_id": 2002,
+    }
+    state = await runtime.session.get_state(session_id)
+    assert state["action"] == "confirming_write"
+    assert state["action_name"] == "reschedule_booking"
 
-    return True
+    # 第三轮：确认 → 调用工具
+    reply = await runtime.chat(user_input="是", session_id=session_id)
+    assert "改期成功" in reply
+    assert calls and calls[-1][0] == "reschedule_booking"
+    assert calls[-1][1] == {"booking_id": 1001, "new_schedule_id": 2002}
 
 
-async def test_invalid_selection():
-    """测试无效选择的情况"""
+@pytest.mark.asyncio
+async def test_reschedule_full_params_in_one_turn(runtime, monkeypatch):
+    session_id = "sess-reschedule-full"
+    calls = []
 
-    print("\n" + "=" * 60)
-    print("🧪 补充测试：无效选择的处理")
-    print("=" * 60)
+    async def fake_execute_tool(trace, step, tool_name, arguments):
+        calls.append((tool_name, arguments))
+        return ToolOutcome("success", "改期成功")
 
-    runtime = AgentRuntime(user_id=1, tenant_id=1)
-    session_id = "test_session_002"
+    monkeypatch.setattr(runtime, "_call_tool", fake_execute_tool)
 
-    print("\n📌 第 1 轮：触发多轮状态")
-    print("-" * 60)
+    async def _fake_display(action, payload):
+        return None
+    monkeypatch.setattr(runtime, "_build_display", _fake_display)
 
-    response_1 = await runtime.chat(
-        user_input="查一下爵士舞的排期",
-        session_id=session_id,
+    reply = await runtime.chat(
+        user_input="把预约 1001 改期到排期 2002", session_id=session_id
     )
-    print(f"Agent: {response_1[:50]}...")
+    assert "确认改期" in reply
+    assert runtime.pending_action["payload"] == {
+        "booking_id": 1001,
+        "new_schedule_id": 2002,
+    }
 
-    print("\n📌 第 2 轮：用户输入无效选择「abc」")
-    print("-" * 60)
+    reply = await runtime.chat(user_input="是", session_id=session_id)
+    assert "改期成功" in reply
 
-    response_2 = await runtime.chat(
-        user_input="abc",
-        session_id=session_id,
+
+@pytest.mark.asyncio
+async def test_manage_card_requires_card_id_then_confirms(runtime, monkeypatch):
+    session_id = "sess-manage-card"
+    calls = []
+
+    async def fake_execute_tool(trace, step, tool_name, arguments):
+        calls.append((tool_name, arguments))
+        return ToolOutcome("success", "操作成功")
+
+    monkeypatch.setattr(runtime, "_call_tool", fake_execute_tool)
+
+    async def _fake_display(action, payload):
+        return None
+    monkeypatch.setattr(runtime, "_build_display", _fake_display)
+
+    # 第一轮：只给 op，缺 card_id
+    reply = await runtime.chat(user_input="激活卡", session_id=session_id)
+    assert "会员卡 ID" in reply
+    state = await runtime.session.get_state(session_id)
+    assert state["action"] == "collecting_manage_card"
+    assert state["op"] == "activate"
+
+    # 第二轮：补充 card_id → 确认
+    reply = await runtime.chat(user_input="123", session_id=session_id)
+    assert "激活" in reply and "确认" in reply
+    assert runtime.pending_action["action"] == "manage_my_card"
+    assert runtime.pending_action["payload"] == {"card_id": 123, "op": "activate"}
+
+    # 第三轮：确认
+    reply = await runtime.chat(user_input="是", session_id=session_id)
+    assert "操作成功" in reply
+    assert calls[-1][0] == "manage_my_card"
+    assert calls[-1][1] == {"card_id": 123, "op": "activate"}
+
+
+@pytest.mark.asyncio
+async def test_manage_card_unfreeze_full_params(runtime, monkeypatch):
+    session_id = "sess-unfreeze"
+    calls = []
+
+    async def fake_execute_tool(trace, step, tool_name, arguments):
+        calls.append((tool_name, arguments))
+        return ToolOutcome("success", "解冻成功")
+
+    monkeypatch.setattr(runtime, "_call_tool", fake_execute_tool)
+
+    async def _fake_display(action, payload):
+        return None
+    monkeypatch.setattr(runtime, "_build_display", _fake_display)
+
+    reply = await runtime.chat(user_input="解冻卡 456", session_id=session_id)
+    assert "确认" in reply
+    assert runtime.pending_action["payload"] == {"card_id": 456, "op": "unfreeze"}
+
+    reply = await runtime.chat(user_input="是", session_id=session_id)
+    assert "解冻成功" in reply
+
+
+@pytest.mark.asyncio
+async def test_confirming_write_rejects_invalid_action(runtime, monkeypatch):
+    """写入确认白名单不包含的 action_name 不应执行。"""
+    session_id = "sess-invalid"
+    await runtime.session.set_state(
+        session_id,
+        {"action": "confirming_write", "action_name": "delete_all", "payload": {}},
     )
-    print(f"🤖 Agent 回复：\n{response_2}")
 
-    if "无法识别" in response_2 or "请回复数字" in response_2:
-        print("✅ 无效选择处理正确：提示用户重新输入")
-    else:
-        print(f"❌ 预期提示重新输入，实际：{response_2}")
+    called = {"flag": False}
 
+    async def fake_execute_tool(trace, step, tool_name, arguments):
+        called["flag"] = True
+        return ToolOutcome("success", "should not happen")
 
-async def test_parse_user_selection():
-    """测试 _parse_user_selection 方法"""
+    monkeypatch.setattr(runtime, "_call_tool", fake_execute_tool)
 
-    print("\n" + "=" * 60)
-    print("🧪 单元测试：_parse_user_selection()")
-    print("=" * 60)
-
-    runtime = AgentRuntime(tenant_id=1)
-
-    test_cases = [
-        ("1", 3, 1, "纯数字"),
-        ("第1个", 3, 1, "中文序数"),
-        ("第一个", 5, 1, "中文基数"),
-        ("选二", 3, 2, "混合输入"),
-        ("3", 3, 3, "边界值（最大）"),
-        ("99", 3, None, "超出范围"),
-        ("abc", 3, None, "非数字非中文"),
-        ("", 3, None, "空字符串"),
-        ("十", 10, 10, "中文十"),
-    ]
-
-    all_passed = True
-    for input_str, max_index, expected, desc in test_cases:
-        result = runtime._parse_user_selection(input_str, max_index)
-        status = "✅" if result == expected else "❌"
-        print(
-            f"{status} {desc:10s} | 输入: {input_str:8s} | 最大: {max_index} | 预期: {str(expected):5s} | 实际: {str(result):5s}"
-        )
-        if result != expected:
-            all_passed = False
-
-    if all_passed:
-        print("\n✅ 所有 _parse_user_selection 测试通过！")
-    else:
-        print("\n❌ 部分测试失败")
-
-    return all_passed
-
-
-async def main():
-    """运行所有测试"""
-
-    print("\n" + "🚀" * 20)
-    print("开始运行 Day 4 多轮对话测试")
-    print("🚀" * 20)
-
-    results = []
-
-    print("\n" + ">" * 30)
-    print("测试 1：_parse_user_selection() 单元测试")
-    print("<" * 30)
-    result1 = await test_parse_user_selection()
-    results.append(("单元测试 _parse_user_selection", result1))
-
-    print("\n" + ">" * 30)
-    print("测试 2：多轮预约主流程")
-    print("<" * 30)
-    result2 = await test_multi_turn_booking()
-    results.append(("多轮预约主流程", result2))
-
-    print("\n" + ">" * 30)
-    print("测试 3：无效选择处理")
-    print("<" * 30)
-    await test_invalid_selection()
-
-    print("\n\n" + "=" * 60)
-    print("📊 测试结果汇总")
-    print("=" * 60)
-
-    for name, passed in results:
-        status = "✅ 通过" if passed else "❌ 失败"
-        print(f"{status} - {name}")
-
-    print("\n" + "=" * 60)
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
+    reply = await runtime.chat(user_input="是", session_id=session_id)
+    assert not called["flag"]
+    assert "重新开始" in reply

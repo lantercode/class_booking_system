@@ -442,14 +442,16 @@ class ScheduleService:
                         idempotency_key=idempotency_key,
                     )
                 except Exception as e:
-                    logger.error(
+                    # 异常详情只进日志（含定位所需的 booking_id / card_id），
+                    # 用户可见消息固定为可读文案，禁止拼接异常原文（可能含 SQL / 内部堆栈）。
+                    logger.exception(
                         f"[ScheduleService] 取消排期时会员卡恢复次数失败 "
                         f"booking_id={booking.id} card_id={booking.membership_card_id}: {e}"
                     )
                     raise BusinessException(
-                        f"会员卡恢复次数失败，取消排期操作已撤销: {e}",
+                        "会员卡恢复次数失败，取消排期操作已撤销，请稍后重试",
                         code=500,
-                    )
+                    ) from e
 
         update_data = {
             "status": ScheduleStatus.CANCELLED.value,
@@ -566,8 +568,13 @@ class ScheduleService:
                 await self.repo.delete(db, schedule_id, hard_delete=True)
                 success_ids.append(schedule_id)
             except Exception as e:
+                # 批量删除将 errors 直接返回给前端，故此处只给固定可读文案，
+                # 异常详情（可能含 SQL / 内部堆栈）仅写日志。
+                logger.exception(
+                    f"[ScheduleService] 批量删除时排期 #{schedule_id} 删除失败: {e}"
+                )
                 failed_ids.append(schedule_id)
-                errors.append(f"排期 {schedule_id} 删除失败: {str(e)}")
+                errors.append(f"排期 {schedule_id} 删除失败，请稍后重试")
 
         await db.flush()
 
@@ -619,12 +626,13 @@ class ScheduleService:
         F6.3 T6.3.4：供 BookingService.finalize_schedule_bookings 使用，
         避免跨模块直接操作 ScheduleRepository 加锁。
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        query = select(CourseSchedule).where(CourseSchedule.id == schedule_id)
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseSchedule.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = select(CourseSchedule).where(
+            CourseSchedule.id == schedule_id,
+            CourseSchedule.tenant_id == tenant_id,
+        )
 
         result = await db.execute(query.with_for_update())
         schedule = result.scalar_one_or_none()
@@ -879,45 +887,92 @@ class ScheduleService:
                             code=400,
                         )
 
-        # 检查与已有排期的冲突
-        for idx, item in enumerate(time_ranges):
-            conflicts = await self.repo.find_conflicts(
-                db,
-                classroom_id=item["classroom_id"],
-                teacher_id=item["teacher_id"],
-                start_at=item["start_at"],
-                end_at=item["end_at"],
-                use_lock=True,  # 使用行级锁防止并发冲突
-            )
-            if conflicts["has_conflict"]:
-                error_messages = []
-                if conflicts["classroom_conflicts"]:
-                    classroom_names = []
-                    for c in conflicts["classroom_conflicts"]:
-                        time_range = (
-                            f"{c.start_at.strftime('%Y-%m-%d %H:%M')}~{c.end_at.strftime('%H:%M')}"
-                        )
-                        classroom_names.append(time_range)
-                    error_messages.append(f"该教室已被占用：{', '.join(classroom_names)}")
-                if conflicts["teacher_conflicts"]:
-                    teacher_names = []
-                    for c in conflicts["teacher_conflicts"]:
-                        time_range = (
-                            f"{c.start_at.strftime('%Y-%m-%d %H:%M')}~{c.end_at.strftime('%H:%M')}"
-                        )
-                        teacher_names.append(time_range)
-                    error_messages.append(f"该教师时间冲突：{', '.join(teacher_names)}")
-                raise BusinessException(
-                    f"第 {idx + 1} 个排期：{'；'.join(error_messages)}", code=400
+        # ---------- 事务内冲突检查 + 批量插入（SERIALIZABLE + 重试） ----------
+        # A-01：批量创建与单条创建使用同一并发范式——
+        # 1) 整个批次（全部冲突检查 + 全部插入）在同一个 SERIALIZABLE 事务内完成，
+        #    最后统一 commit，避免逐条 commit 造成部分提交、重试时重复插入；
+        # 2) 冲突检查必须 use_lock=False（普通快照谓词读）：SSI 会为谓词读建立
+        #    predicate lock，并发事务插入重叠行时必有一方收到 40001；若用
+        #    use_lock=True 的 FOR UPDATE SKIP LOCKED，空集无法加锁、且会跳过被
+        #    并发 READ COMMITTED 事务（预约/取消持行锁）锁住的真实冲突行，导致
+        #    静默插入重叠排期。
+        results: list[ScheduleResponse] | None = None
+        for attempt in range(1, _CREATE_SERIALIZABLE_MAX_ATTEMPTS + 1):
+            try:
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+
+                await db.connection(
+                    execution_options={"isolation_level": "SERIALIZABLE"}
                 )
 
-        # 批量创建
-        results = []
-        for data in items:
-            schedule = await self.repo.create(db, data)
-            results.append(self._to_response(schedule))
+                for idx, item in enumerate(time_ranges):
+                    conflicts = await self.repo.find_conflicts(
+                        db,
+                        classroom_id=item["classroom_id"],
+                        teacher_id=item["teacher_id"],
+                        start_at=item["start_at"],
+                        end_at=item["end_at"],
+                        use_lock=False,
+                    )
+                    if conflicts["has_conflict"]:
+                        # rollback 会使 ORM 对象过期，错误消息必须在 rollback 前构造
+                        error_messages = []
+                        if conflicts["classroom_conflicts"]:
+                            classroom_names = [
+                                f"{c.start_at.strftime('%Y-%m-%d %H:%M')}~"
+                                f"{c.end_at.strftime('%H:%M')}"
+                                for c in conflicts["classroom_conflicts"]
+                            ]
+                            error_messages.append(f"该教室已被占用：{', '.join(classroom_names)}")
+                        if conflicts["teacher_conflicts"]:
+                            teacher_names = [
+                                f"{c.start_at.strftime('%Y-%m-%d %H:%M')}~"
+                                f"{c.end_at.strftime('%H:%M')}"
+                                for c in conflicts["teacher_conflicts"]
+                            ]
+                            error_messages.append(f"该教师时间冲突：{', '.join(teacher_names)}")
+                        await db.rollback()
+                        raise BusinessException(
+                            f"第 {idx + 1} 个排期：{'；'.join(error_messages)}", code=400
+                        )
 
-        await db.commit()
+                created: list[CourseSchedule] = []
+                for data in items:
+                    created.append(await self.repo.create(db, data, auto_commit=False))
+
+                await db.commit()
+                for schedule in created:
+                    await db.refresh(schedule)
+                results = [self._to_response(schedule) for schedule in created]
+                break
+
+            except BusinessException:
+                raise
+            except Exception as exc:
+                try:
+                    await db.rollback()
+                except Exception:
+                    pass
+                if _is_serialization_failure(exc) and attempt < _CREATE_SERIALIZABLE_MAX_ATTEMPTS:
+                    logger.warning(
+                        f"[ScheduleService] 批量创建排期遭遇 SerializationFailure，"
+                        f"第 {attempt} 次尝试失败，准备重试: {exc}"
+                    )
+                    continue
+                logger.error(f"[ScheduleService] 批量创建排期失败（尝试 {attempt}）: {exc}")
+                raise BusinessException(
+                    "批量创建排期失败，请稍后重试。若持续失败，可能是并发冲突导致。",
+                    code=500,
+                )
+
+        if results is None:
+            raise BusinessException(
+                "批量创建排期失败，请稍后重试。若持续失败，可能是并发冲突导致。",
+                code=500,
+            )
 
         logger.info(f"[ScheduleService] ✅ 批量创建排期成功: count={len(results)}")
         return results

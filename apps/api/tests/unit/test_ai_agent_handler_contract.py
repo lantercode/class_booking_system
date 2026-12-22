@@ -32,6 +32,12 @@ MCP_ENTRYPOINTS = (
     "create_booking",
     "cancel_booking",
     "query_expiring_cards",
+    "get_schedule_detail",
+    "get_booking_policy",
+    "get_my_card_transactions",
+    "recommend_card_for_schedule",
+    "reschedule_booking",
+    "manage_my_card",
 )
 
 
@@ -53,7 +59,7 @@ async def test_execute_tool_uses_spec_handler(monkeypatch):
     """回归：execute_tool 曾按函数名漂移，测试 monkeypatch query_schedules 实际无效。"""
     calls: list[dict] = []
 
-    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None):
+    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None, idempotency_key=None):
         calls.append(
             {
                 "date": date,
@@ -92,7 +98,7 @@ async def test_mcp_wrapper_delegates_to_impl(monkeypatch):
     """MCP 文本入口只做包装，真实来源仍是 _impl，避免两套实现。"""
     calls: list[dict] = []
 
-    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None):
+    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None, idempotency_key=None):
         calls.append({"date": date, "days": days})
         return ToolOutcome("success", "排期文本")
 
@@ -140,7 +146,7 @@ async def test_query_schedules_empty_result_is_structured_tool_outcome(monkeypat
 async def test_runtime_query_schedules_uses_structured_data(monkeypatch):
     """Runtime 全链路：只 monkeypatch Handler，不触碰 DB，也能格式化排期。"""
 
-    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None):
+    async def fake_impl(date=None, keyword="", days=7, user_id=None, tenant_id=None, idempotency_key=None):
         return ToolOutcome(
             "success",
             "- ID:101 | 2026-11-07 | 10:00-11:00 | 张老师 | 剩余:5 | 瑜伽",

@@ -783,20 +783,16 @@ async def test_failed_tasks_backoff_spreads_across_workers(db, client):
 
 | ID | 任务 | 优先级 | 人日 | 前置 |
 |----|------|:------:|:----:|------|
-| T18 | SKIP_TENANT_PATHS 移除 courses | P2 | 0.5 | 无 |
-| T19 | 管理端 courses 跨租户查询改造 | P2 | 2 | T18 |
+| ~~T18~~ | ~~SKIP_TENANT_PATHS 移除 courses~~（勘误：不成立，作废） | — | 0 | — |
+| ~~T19~~ | ~~管理端 courses 跨租户查询改造~~（随 T18 作废，如产品确有需求另行评估） | — | — | — |
 | T21 | 登录失败锁定 | P2 | 1.5 | 无 |
 | T22 | Upload 文件类型白名单 + MIME | P2 | 1 | 无 |
 
-### T18 具体实施
+### ~~T18 具体实施~~（勘误：任务作废）
 
-1. `config.py` 默认值去掉 `/api/v1/courses` 和 `/api/v1/courses/`
-2. 回归测试所有 courses 相关路由
-3. 如果管理端确实需要跨租户查 → 用 admin-tenant context：
-   ```python
-   # 管理员鉴权通过后
-   set_tenant_id(requested_tenant_id)  # 从 query param 或 body 读，但要有 admin 权限校验
-   ```
+**复核结论**：`SKIP_TENANT_PATHS` 硬编码在 `tenant_middleware.py:24-37`，不含 `/api/v1/courses`；`config.py` 无此配置项。原文的「从 config 默认值移除 courses」无对象可改，T18/T19 取消。
+
+**替代任务**：租户过滤 fail-open 收敛与跨租户回归测试，见 `project-audit/05` 的 TASK-P0-01（refresh token 类型校验）与 T-1。
 
 ### T21 具体实施
 
@@ -831,5 +827,5 @@ async def check_login_attempts(self, ip: str) -> bool:
 | **2** | T11 Consumer 退避 | P2 | W3 | 0.5 |
 | **2** | T12 并发测试 | P1 | W3 | 1 |
 | **3** | T13-T16 Agent 评测（按需） | P2 | W4-6 | 7 |
-| **4** | T18/T19/T21/T22 安全加固（可选） | P2 | W6-7 | 5 |
+| **4** | T21/T22 安全加固（可选） | P2 | W6-7 | 3 |
 | | **总计** | | | **~26 人日** |

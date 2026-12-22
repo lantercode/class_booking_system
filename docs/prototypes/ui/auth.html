@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>登录 / 注册 · 设计稿（舞台纸感）</title>
+<link rel="stylesheet" href="./stage.css" />
+<style>
+  body[data-app="auth"]{overflow-x:hidden}
+
+  .split{display:grid;grid-template-columns:46% minmax(0,1fr);min-height:100vh}
+
+  /* ================= 左侧品牌区 ================= */
+  .brandside{
+    position:relative;overflow:hidden;padding:44px 48px 38px;
+    display:flex;flex-direction:column;justify-content:space-between;gap:36px;
+    color:#f2e9da;border-right:1px solid #000;
+    background:
+      radial-gradient(540px 440px at 80% 4%,rgba(201,166,107,.4),transparent 62%),
+      radial-gradient(560px 470px at 6% 98%,rgba(217,167,176,.3),transparent 64%),
+      linear-gradient(165deg,#24211c,#121110 74%);
+  }
+  .brandside::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:
+      repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 26px),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 26px);
+  }
+  .brandside::after{
+    content:"舞";position:absolute;right:-46px;bottom:-96px;line-height:.8;
+    font-family:var(--serif);font-size:360px;color:rgba(255,244,232,.05);pointer-events:none;
+  }
+  .brandside > *{position:relative;z-index:1}
+
+  .b-top{display:flex;align-items:center;gap:12px}
+  .b-top .seal{
+    width:42px;height:42px;border-radius:11px;font-size:23px;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),0 14px 28px -14px rgba(201,166,107,.9);
+  }
+  .b-top .bn{font-family:var(--serif);font-size:16px;letter-spacing:3px;color:#f8f1e4}
+  .b-top .bs{font-family:var(--mono);font-size:9px;letter-spacing:2.6px;color:#8c8175;margin-top:3px}
+
+  .b-mid{display:flex;flex-direction:column;gap:16px;max-width:460px}
+  .b-eyebrow{
+    font-family:var(--mono);font-size:10px;letter-spacing:3px;color:#d4af77;
+    display:flex;align-items:center;gap:9px;
+  }
+  .b-eyebrow::before{content:"";width:26px;height:1px;background:#c9a66b;opacity:.8}
+  .b-mid h1{
+    font-family:var(--serif);font-size:44px;line-height:1.28;letter-spacing:4px;font-weight:700;color:#fbf5e9;
+  }
+  .b-mid h1 em{font-style:normal;color:#dbc18a;position:relative}
+  .b-mid h1 em::after{
+    content:"";position:absolute;left:2px;right:2px;bottom:5px;height:2px;background:#c9a66b;opacity:.55;
+  }
+  .b-mid p{font-size:12.5px;line-height:2;color:#a99e90;letter-spacing:.3px;max-width:390px}
+
+  .b-bot{display:flex;flex-direction:column;gap:13px}
+  .b-bot .rule{height:1px;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent)}
+  .b-stats{display:flex;align-items:center;gap:13px;font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:#8c8175}
+  .b-stats b{color:#e8dcc7;font-weight:600;font-size:11.5px}
+  .b-stats i{font-style:normal;opacity:.4}
+  .b-copy{font-family:var(--mono);font-size:9px;letter-spacing:1.4px;color:#5f574d}
+
+  /* ================= 右侧表单区 ================= */
+  .formside{display:flex;align-items:center;justify-content:center;padding:42px 30px}
+  .formbox{width:100%;max-width:360px;display:flex;flex-direction:column;gap:16px}
+
+  .f-brand{display:flex;align-items:center;gap:9px}
+  .f-brand .seal{width:28px;height:28px;border-radius:8px;font-size:15px;box-shadow:3px 3px 0 rgba(201,166,107,.22)}
+  .f-brand span{font-family:var(--mono);font-size:9px;letter-spacing:2.4px;color:var(--muted-2)}
+  .f-brand b{font-family:var(--serif);font-size:11px;letter-spacing:2px;color:var(--ink-3)}
+
+  .f-head{display:flex;flex-direction:column;gap:7px}
+  .f-title{font-family:var(--serif);font-size:29px;font-weight:700;letter-spacing:2.4px;line-height:1.2}
+  .f-title em{font-style:normal;color:var(--red-deep)}
+  .f-sub{font-size:12px;color:var(--muted);line-height:1.75;letter-spacing:.2px}
+
+  .formbox .form-item{gap:7px}
+  .formbox .form-item label{font-size:11.5px;color:var(--ink-3);letter-spacing:.6px;display:flex;align-items:center;gap:6px}
+  .formbox .form-item label em{font-style:normal;color:var(--red);font-size:11px}
+  .formbox .input{
+    height:42px;border-radius:10px;background:var(--card);font-size:13px;letter-spacing:.3px;
+    box-shadow:0 1px 0 rgba(27,25,23,.03);
+  }
+  .formbox .input::placeholder{color:var(--muted-2);font-size:12.5px}
+  .formbox .input.err{
+    border-color:var(--danger);background:var(--danger-soft);box-shadow:0 0 0 3px rgba(212,132,122,.13);
+  }
+  .errmsg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--red-deep);letter-spacing:.2px}
+  .errmsg::before{
+    content:"!";width:12px;height:12px;border-radius:50%;background:var(--red);color:#fff;
+    font-size:9px;display:grid;place-items:center;flex:0 0 auto;font-weight:700;
+  }
+  .formbox .form-grid{gap:11px}
+
+  .code-row{display:flex;gap:8px}
+  .code-row .input{flex:1;min-width:0}
+  .code-row .btn{height:42px;border-radius:10px;padding:0 13px;flex:0 0 auto}
+
+  .form-foot{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted)}
+  .form-foot a{color:var(--red-deep);font-weight:600;cursor:pointer}
+  .form-foot a:hover{text-decoration:underline;text-underline-offset:3px}
+
+  .terms{font-size:11px;color:var(--muted);line-height:1.6}
+  .terms a{color:var(--red-deep)}
+  .agree{display:flex;align-items:flex-start;gap:8px;cursor:pointer}
+  .agree .check{margin-top:1px}
+
+  .formbox .btn-primary.btn-lg{height:44px;justify-content:center;letter-spacing:1.2px}
+  .divider-or{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--muted-2)}
+  .divider-or::before,.divider-or::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  .f-note{
+    display:flex;align-items:flex-start;gap:7px;font-size:10.5px;line-height:1.6;color:var(--muted);
+    background:var(--paper-2);border:1px dashed var(--line-2);border-radius:9px;padding:8px 10px;
+  }
+  .f-note b{color:var(--ink-3);font-weight:600}
+
+  @media (max-width:900px){
+    .split{grid-template-columns:1fr}
+    .brandside{display:none}
+  }
+</style>
+</head>
+<body data-app="auth">
+<div class="split">
+
+  <!-- ================= 品牌区 ================= -->
+  <aside class="brandside">
+    <div class="b-top">
+      <div class="seal">舞</div>
+      <div>
+        <div class="bn">星野舞蹈</div>
+        <div class="bs">DANCE STUDIO · 静安</div>
+      </div>
+    </div>
+
+    <div class="b-mid">
+      <div class="b-eyebrow">2026 WINTER SEASON</div>
+      <h1>把每一节课，<br>跳成<em>舞台</em></h1>
+      <p>约课、签到、课卡余额，一部手机全搞定。小班教学，专业木地板与把杆，从第一堂课就被人认真对待。</p>
+    </div>
+
+    <div class="b-bot">
+      <div class="rule"></div>
+      <div class="b-stats"><b>128</b> 家机构 <i>·</i> <b>3.2</b> 万学员 <i>·</i> <b>46</b> 万节课</div>
+      <div class="b-copy">© 2026 DANCE CLASS · 舞台纸感 DESIGN SYSTEM v1</div>
+    </div>
+  </aside>
+
+  <!-- ================= 表单区 ================= -->
+  <main class="formside">
+    <div class="formbox">
+      <div class="f-brand">
+        <div class="seal">舞</div>
+        <div>
+          <b>舞蹈约课</b>
+          <span style="display:block;margin-top:2px">DANCE CLASS</span>
+        </div>
+      </div>
+
+      <!-- ---------- 登录 ---------- -->
+      <section class="page on" id="page-login">
+        <div class="f-head">
+          <div class="f-title">欢迎<em>回来</em></div>
+          <div class="f-sub">登录后可查看课卡余额、预约课程，并在到店时出示签到码。</div>
+        </div>
+
+        <div class="seg" style="align-self:flex-start">
+          <button>管理员</button>
+          <button>教师</button>
+          <button class="on">学员</button>
+        </div>
+
+        <div class="form-item">
+          <label>手机号</label>
+          <input class="input" value="138 0013 6021" />
+        </div>
+
+        <div class="form-item">
+          <label>密码 <em>·</em> <span style="color:var(--muted-2);font-family:var(--mono);font-size:10px">上一次登录 3 天前</span></label>
+          <input class="input err" type="password" value="xxxxxxxx" />
+          <div class="errmsg">密码错误，还可尝试 2 次</div>
+        </div>
+
+        <div class="row between">
+          <label class="agree" style="align-items:center">
+            <span class="check on">✓</span>
+            <span class="terms">记住我 30 天</span>
+          </label>
+          <a class="terms" style="color:var(--red-deep);font-weight:600">忘记密码？</a>
+        </div>
+
+        <button class="btn btn-primary btn-lg">登 录</button>
+
+        <div class="divider-or">OR</div>
+
+        <div class="f-note"><b>提示</b> 学员账号由机构开通或小程序自助注册；同一手机号可绑定多家机构。</div>
+
+        <div class="form-foot">还没有账号？<a href="?p=register&still=1">去注册 →</a></div>
+      </section>
+
+      <!-- ---------- 注册 ---------- -->
+      <section class="page" id="page-register">
+        <div class="f-head">
+          <div class="f-title">注册<em>学员账号</em></div>
+          <div class="f-sub">填写手机号完成验证，即可查看所在机构开放的课程与排期。</div>
+        </div>
+
+        <div class="form-item">
+          <label>手机号 <em>*</em></label>
+          <input class="input" placeholder="请输入 11 位手机号" />
+        </div>
+
+        <div class="form-item">
+          <label>昵称 <em>*</em></label>
+          <input class="input" placeholder="请输入昵称" />
+        </div>
+
+        <div class="form-item">
+          <label>验证码 <em>*</em></label>
+          <div class="code-row">
+            <input class="input" placeholder="6 位数字验证码" />
+            <button class="btn">获取验证码</button>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-item">
+            <label>密码 <em>*</em></label>
+            <input class="input err" type="password" value="xxxxxxxx" />
+            <div class="errmsg">需包含字母与数字</div>
+          </div>
+          <div class="form-item">
+            <label>确认密码 <em>*</em></label>
+            <input class="input" type="password" value="xxxxxxxx" />
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg">创建账号</button>
+
+        <div class="form-foot">已有账号？<a href="?p=login&still=1">去登录 →</a></div>
+      </section>
+
+    </div>
+  </main>
+</div>
+<script src="./stage.js"></script>
+</body>
+</html>

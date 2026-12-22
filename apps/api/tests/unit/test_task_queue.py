@@ -27,6 +27,9 @@ from app.modules.tenant.models import Tenant
 
 async def _seed_tenant(db: AsyncSession, *, tid: int = 9999, name: str = "tq") -> Tenant:
     """在 db 中 insert + flush 一个最小 ACTIVE tenant（原生 INSERT 避免 ORM identity map 问题）。"""
+    # claim 是跨租户全局领取：先清空历史遗留任务，避免其他用例的 pending 任务
+    # 让断言从 1 变成 2（整包运行时的顺序污染）
+    await db.execute(text("DELETE FROM job_queue"))
     await db.execute(text(
         """
         INSERT INTO tenants (id, public_id, name, slug, status, plan, settings)
@@ -254,26 +257,23 @@ class TestJobWorker:
             repo = JobQueueRepository()
             LEASE = 2
 
+            # 直接构造"A 已领取且租约已过期"的状态（locked_at 远早于 lease 窗口），
+            # 去掉对 wall-clock sleep 的依赖，消除整包运行时的时序抖动。
             async with sf() as s1:
-                claimed = await repo.claim_for_update_skip_locked(
-                    s1, worker_id="A", lease_seconds=LEASE, batch_size=10,
+                await s1.execute(
+                    text(
+                        "UPDATE job_queue SET status = :st, locked_by = 'A', "
+                        "locked_at = NOW() - INTERVAL '10 seconds' WHERE id = :id"
+                    ).bindparams(st=JobStatus.RUNNING, id=ids[0])
                 )
                 await s1.commit()
-                assert len(claimed) == 1
 
-            await asyncio.sleep(LEASE + 1)
-
-            # 轮询等待租约到期：固定 sleep 在机器负载高时可能仍判为未过期（flake）
-            claimed_b: list[dict] = []
-            deadline = asyncio.get_running_loop().time() + 8
-            while not claimed_b and asyncio.get_running_loop().time() < deadline:
-                async with sf() as s2:
-                    claimed_b = await repo.claim_for_update_skip_locked(
-                        s2, worker_id="B", lease_seconds=LEASE, batch_size=10,
-                    )
-                    await s2.commit()
-                if not claimed_b:
-                    await asyncio.sleep(0.5)
+            # Worker B 应立即回收到这条过期任务（无需轮询等待）
+            async with sf() as s2:
+                claimed_b = await repo.claim_for_update_skip_locked(
+                    s2, worker_id="B", lease_seconds=LEASE, batch_size=10,
+                )
+                await s2.commit()
 
             assert len(claimed_b) == 1
             assert claimed_b[0]["id"] == ids[0]

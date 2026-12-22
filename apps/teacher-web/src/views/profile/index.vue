@@ -224,7 +224,7 @@ async function handleLogout() {
 <style scoped lang="scss">
 .profile-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -245,17 +245,17 @@ async function handleLogout() {
   .header-title {
     font-size: 17px;
     font-weight: 700;
-    color: #1a1a2e;
+    color: #1a1a1a;
   }
 }
 
 .profile-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--el-color-primary);
   margin: 20px 16px;
   border-radius: 24px;
   padding: 28px 24px 20px;
   color: #fff;
-  box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3);
+  box-shadow: 6px 6px 0 rgba(26,26,26,.06);
   position: relative;
   overflow: hidden;
 
@@ -291,8 +291,8 @@ async function handleLogout() {
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: #67c23a;
-        border: 3px solid #667eea;
+        background: var(--el-color-success);
+        border: 3px solid var(--el-color-primary);
       }
     }
 
@@ -372,23 +372,23 @@ async function handleLogout() {
   padding: 8px 20px;
   font-size: 13px;
   font-weight: 600;
-  color: #909399;
+  color: #8e8579;
   letter-spacing: 1px;
 
   .title-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #667eea;
+    background: var(--el-color-primary);
   }
 }
 
 .form-card {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 12px;
   border-radius: 16px;
   padding: 20px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 
   .save-btn {
     width: 100%;
@@ -396,7 +396,7 @@ async function handleLogout() {
     height: 48px;
     font-size: 16px;
     font-weight: 600;
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--el-color-primary);
     border: none;
   }
 }
@@ -414,7 +414,7 @@ async function handleLogout() {
 }
 
 .avatar-uploader :deep(.el-upload:hover) {
-  border-color: #667eea;
+  border-color: var(--el-color-primary);
 }
 
 .avatar-image {
@@ -429,7 +429,7 @@ async function handleLogout() {
   justify-content: center;
   width: 100%;
   height: 100%;
-  color: #c0c4cc;
+  color: #8e8579;
 }
 
 .logout-section {
@@ -443,15 +443,15 @@ async function handleLogout() {
     padding: 14px 0;
     font-size: 15px;
     font-weight: 600;
-    color: #f56c6c;
-    border: 1.5px solid #fde2e2;
-    background: #fef0f0;
+    color: var(--el-color-danger);
+    border: 1.5px solid rgba(212,132,122,.3);
+    background: rgba(212,132,122,.08);
     transition: all 0.2s;
 
     &:hover {
-      background: #fde2e2;
-      color: #e63946;
-      border-color: #fbc4c4;
+      background: rgba(212,132,122,.15);
+      color: var(--el-color-danger);
+      border-color: var(--el-color-danger);
     }
   }
 }

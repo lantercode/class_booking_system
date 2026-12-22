@@ -208,7 +208,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .membership-detail-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -218,13 +218,13 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .header-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
   }
 }
 
@@ -235,13 +235,13 @@ onMounted(() => {
 .loading-wrapper,
 .error-wrapper {
   padding: 60px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
 }
 
 .hero-card {
-  background: linear-gradient(135deg, #ecf5ff 0%, #f5f7fa 100%);
-  border: 1px solid #d9ecff;
+  background: linear-gradient(135deg, var(--el-color-primary-light-9) 0%, var(--paper) 100%);
+  border: 1px solid var(--el-color-primary-light-7);
   border-radius: 12px;
   padding: 20px 16px;
   margin-bottom: 16px;
@@ -255,37 +255,37 @@ onMounted(() => {
     .hero-name {
       font-size: 18px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
     }
   }
 
   .hero-card-no {
     margin-top: 12px;
     font-size: 13px;
-    color: #909399;
+    color: #8e8579;
     letter-spacing: 0.5px;
   }
 
   .hero-type {
     margin-top: 6px;
     font-size: 13px;
-    color: #409eff;
+    color: var(--el-color-primary);
   }
 }
 
 .info-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   padding: 16px;
   margin-bottom: 16px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .section-title {
     font-size: 14px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
     padding-bottom: 12px;
-    border-bottom: 1px solid #f0f2f5;
+    border-bottom: 1px solid var(--line);
     margin-bottom: 4px;
   }
 }
@@ -298,13 +298,13 @@ onMounted(() => {
 
   .info-label {
     font-size: 13px;
-    color: #909399;
+    color: #8e8579;
     flex-shrink: 0;
   }
 
   .info-value {
     font-size: 13px;
-    color: #303133;
+    color: #1a1a1a;
     text-align: right;
     word-break: break-all;
   }
@@ -326,16 +326,16 @@ onMounted(() => {
   .credits-value {
     font-size: 22px;
     font-weight: 700;
-    color: #303133;
+    color: #1a1a1a;
 
     &.remaining {
-      color: #409eff;
+      color: var(--el-color-primary);
     }
   }
 
   .credits-label {
     font-size: 12px;
-    color: #909399;
+    color: #8e8579;
   }
 }
 

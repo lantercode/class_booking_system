@@ -16,6 +16,7 @@ F5.2 — Tool 授权校验测试
 import pytest
 
 from app.ai.mcp_server import (
+    ToolBusinessError,
     ToolContext,
     _require_student_role,
     _validate_id,
@@ -37,7 +38,14 @@ def _allow_tenant_membership(monkeypatch):
     async def _member(self, db, user_id, tenant_id):
         return True
 
+    async def _self_service_permissions(db, redis_client=None, user_id=None, tenant_id=None):
+        """A-4：授权改走 RBAC 权限码；这里给出学员自助所需的最小权限码。"""
+        return ["booking:view"]
+
     monkeypatch.setattr("app.ai.mcp_server.UserService.is_user_in_tenant", _member)
+    monkeypatch.setattr(
+        "app.ai.mcp_server.get_user_permissions", _self_service_permissions
+    )
 
 # ============================================================
 # 辅助
@@ -135,12 +143,16 @@ class TestCreateBookingAuthorization:
 
     @pytest.mark.asyncio
     async def test_string_schedule_id_raises_400(self, monkeypatch):
-        """AC：角色关通过后 schedule_id="1" → 400"""
+        """AC：角色关通过后 schedule_id="1" → 入参错误（code=400）
+
+        A-3 起 Tool 层用 ToolBusinessError 表达入参错误（不再依赖 HTTPException），
+        code 语义保持 400，由 Runtime 转为用户可理解文案。
+        """
         async def _student(db_session, user_id=None, tenant_id=None):
             return {"student"}
 
         monkeypatch.setattr("app.ai.mcp_server.get_user_role_codes", _student)
-        with tool_context(_TEST_CTX), pytest.raises(BusinessException) as exc:
+        with tool_context(_TEST_CTX), pytest.raises(ToolBusinessError) as exc:
             await create_booking(schedule_id="1", user_id=1)  # type: ignore
         assert exc.value.code == 400
 

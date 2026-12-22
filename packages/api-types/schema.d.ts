@@ -13,31 +13,11 @@ export interface paths {
         };
         /**
          * 健康检查
-         * @description 检查服务运行状态和 Redis 连接
+         * @description 检查服务、数据库与 Redis 连通性；任一依赖不可用返回 503（供容器 healthcheck / 负载均衡使用）
          */
         get: operations["health_api_v1_common_health_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/common/upload/image": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 上传图片
-         * @description 上传图片文件（头像、封面等），支持 JPG/PNG/GIF/WEBP 格式，最大 2MB
-         */
-        post: operations["upload_image_api_v1_common_upload_image_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1244,6 +1224,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/{booking_id}/admin-cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 管理员代取消预约
+         * @description 管理员取消任意预约（需 booking:manage 权限），自动恢复课时与名额
+         */
+        post: operations["admin_cancel_booking_api_v1_bookings__booking_id__admin_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teachers/": {
         parameters: {
             query?: never;
@@ -1286,6 +1286,26 @@ export interface paths {
          * @description 更新当前教师的个人信息
          */
         patch: operations["update_current_teacher_api_v1_teachers_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/teachers/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 更新指定教师信息（管理端）
+         * @description 管理端按用户ID更新教师资料（昵称、头像、简介等）
+         */
+        patch: operations["update_teacher_api_v1_teachers__user_id__patch"];
         trace?: never;
     };
     "/api/v1/tenant/settings": {
@@ -1457,7 +1477,7 @@ export interface paths {
         };
         /**
          * 获取会员卡列表
-         * @description 获取会员卡列表
+         * @description 获取会员卡列表（admin 可查全租户；学员仅本人卡）
          */
         get: operations["list_cards_api_v1_membership_cards_get"];
         put?: never;
@@ -1525,12 +1545,19 @@ export interface paths {
         };
         /**
          * 获取会员卡详情
-         * @description 获取会员卡详情
+         * @description 获取会员卡详情（admin 可查本租户任意卡；学员仅本人卡）
          */
         get: operations["get_card_api_v1_membership_cards__card_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 删除已作废会员卡（软删除）
+         * @description 删除已作废的会员卡（仅打删除标记，不物理删除）
+         *
+         *     保留消费流水、冻结记录与历史预约/订单的溯源；删除后不再出现在列表与学员端。
+         *     非作废状态的卡不允许删除（400）。
+         */
+        delete: operations["delete_cancelled_card_api_v1_membership_cards__card_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1759,6 +1786,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/membership/cards/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批量删除已作废会员卡（软删除）
+         * @description 批量删除已作废的会员卡（软删除，逐张校验状态）
+         */
+        post: operations["batch_delete_cards_api_v1_membership_cards_batch_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/membership/transactions": {
         parameters: {
             query?: never;
@@ -1768,9 +1815,207 @@ export interface paths {
         };
         /**
          * 获取消费流水列表
-         * @description 获取消费流水列表
+         * @description 获取消费流水列表（admin 可查全租户；学员仅本人卡流水）
          */
         get: operations["list_transactions_api_v1_membership_transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传图片
+         * @description 上传图片文件（JPG/PNG/WEBP，最大 5MB），支持多业务场景。返回 object_key（业务表应存此值）和完整可访问 URL。权限分级：avatar 允许所有登录角色（本人头像）；其余业务场景（课程/教室封面、轮播、视频封面、公告）仅管理员可上传。
+         */
+        post: operations["upload_image_api_v1_upload_image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload/{object_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删除文件
+         * @description 删除已上传文件：先软删 file_objects 审计记录，再删除存储实体。被业务表（头像/课程封面/教室封面/分类图标）引用时拒绝删除（409）；管理员可删除本租户任意文件，其他角色只能删除自己上传的文件。仅允许操作当前租户命名空间（t/{tenant_id}/）下的对象。
+         */
+        delete: operations["delete_object_api_v1_upload__object_key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upload/url/{object_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 换取文件访问地址
+         * @description 根据 object_key 返回可访问 URL。私有 OSS Bucket 下返回预签名临时地址，前端在图片加载失败（签名过期）时调用本接口换新链接。仅允许访问当前租户命名空间（t/{tenant_id}/）下的对象。
+         */
+        get: operations["get_object_url_api_v1_upload_url__object_key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home-config/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取首页配置 draft
+         * @description 管理端读取 draft；不存在则自动创建空 draft
+         */
+        get: operations["get_draft_api_v1_home_config_draft_get"];
+        /**
+         * 整体覆盖首页配置 draft
+         * @description 整体覆盖 draft payload（含 schema_version 与 modules type 校验）
+         */
+        put: operations["update_draft_api_v1_home_config_draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home-config/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 把 draft 发布为新 version
+         * @description 原子发布：draft → 新 published 版本。并发唯一约束冲突返回 409。
+         */
+        post: operations["publish_api_v1_home_config_publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home-config/published": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 读取最新已发布配置
+         * @description 所有已登录角色均可访问（小程序 / 管理端共用）
+         */
+        get: operations["get_published_api_v1_home_config_published_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home-config/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 已发布版本列表
+         * @description 列出所有已发布版本（本次只列不回滚）
+         */
+        get: operations["list_versions_api_v1_home_config_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 我的站内消息列表 */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 标记站内消息已读 */
+        post: operations["mark_notification_read_api_v1_notifications__notification_id__read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notify/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream
+         * @description SSE 订阅当前用户（含租户）的状态变更信号。
+         */
+        get: operations["stream_api_v1_notify_stream_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1790,6 +2035,26 @@ export interface paths {
         put?: never;
         /** Chat */
         post: operations["chat_api_v1_ai_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/actions/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Action
+         * @description 两阶段确认：校验令牌 → 幂等 → 通过统一 Tool 入口执行 → 写审计。
+         */
+        post: operations["confirm_action_api_v1_ai_actions_confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1825,6 +2090,26 @@ export interface paths {
         get: operations["get_supported_intents_api_v1_ai_intents_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/asr/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 语音转文字
+         * @description 上传一段录音（mp3/wav），返回识别文本。
+         */
+        post: operations["transcribe_api_v1_asr_transcribe_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1909,13 +2194,26 @@ export interface components {
              */
             new_password: string;
         };
-        /** Body_upload_image_api_v1_common_upload_image_post */
-        Body_upload_image_api_v1_common_upload_image_post: {
+        /** Body_transcribe_api_v1_asr_transcribe_post */
+        Body_transcribe_api_v1_asr_transcribe_post: {
             /**
              * File
-             * @description 图片文件
+             * @description 音频文件 (multipart/form-data)
              */
             file: string;
+        };
+        /** Body_upload_image_api_v1_upload_image_post */
+        Body_upload_image_api_v1_upload_image_post: {
+            /**
+             * File
+             * @description 图片文件 (multipart/form-data)
+             */
+            file: string;
+            /**
+             * Biz Type
+             * @description 业务场景枚举：avatar | course_cover | classroom_cover | banner | video_cover | notice
+             */
+            biz_type: string;
         };
         /**
          * BookingCreate
@@ -1984,7 +2282,7 @@ export interface components {
              * Session Id
              * @default default
              */
-            session_id: string | null;
+            session_id: string;
         };
         /** ChatResponse */
         ChatResponse: {
@@ -2014,11 +2312,25 @@ export interface components {
              */
             name: string;
             /**
+             * Code
+             * @description 教室编码
+             */
+            code: string;
+            /**
+             * Location
+             * @description 位置，如 A栋301
+             */
+            location: string;
+            /**
+             * Cover Image Url
+             * @description 封面 object_key
+             */
+            cover_image_url: string;
+            /**
              * Equipment
              * @description 设备列表
-             * @default []
              */
-            equipment: string[] | null;
+            equipment: string[];
         };
         /**
          * ClassroomUpdate
@@ -2031,6 +2343,21 @@ export interface components {
              */
             name?: string | null;
             /**
+             * Code
+             * @description 教室编码
+             */
+            code?: string | null;
+            /**
+             * Location
+             * @description 位置，如 A栋301
+             */
+            location?: string | null;
+            /**
+             * Cover Image Url
+             * @description 封面 object_key
+             */
+            cover_image_url?: string | null;
+            /**
              * Equipment
              * @description 设备列表
              */
@@ -2040,6 +2367,11 @@ export interface components {
              * @description 状态：0禁用/1启用
              */
             status?: number | null;
+        };
+        /** ConfirmActionRequest */
+        ConfirmActionRequest: {
+            /** Token */
+            token: string;
         };
         /**
          * CourseCategoryCreate
@@ -2343,6 +2675,19 @@ export interface components {
             data: unknown[];
         };
         /**
+         * HomeConfigDraftUpdate
+         * @description 更新 draft 的入参
+         */
+        HomeConfigDraftUpdate: {
+            /**
+             * Payload
+             * @description 完整首页配置 JSON，顶层需含 schema_version
+             */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /**
          * LoginRequest
          * @description 用户登录请求
          */
@@ -2381,6 +2726,22 @@ export interface components {
              * @description 作废原因
              */
             reason: string;
+        };
+        /**
+         * MembershipCardBatchDeleteRequest
+         * @description 批量删除已作废会员卡请求体（软删除）
+         */
+        MembershipCardBatchDeleteRequest: {
+            /**
+             * Card Ids
+             * @description 要删除的会员卡ID列表
+             */
+            card_ids: number[];
+            /**
+             * Reason
+             * @description 删除原因（可选）
+             */
+            reason?: string | null;
         };
         /**
          * MembershipCardCancelRequest
@@ -2895,6 +3256,18 @@ export interface components {
              * @default 14
              */
             booking_advance_days: number;
+            /**
+             * Regular Min Students
+             * @description 常规课最低成课人数，低于该值自动取消（1-99）
+             * @default 4
+             */
+            regular_min_students: number;
+            /**
+             * Regular Cancel Minutes
+             * @description 常规课开课前多少分钟检查人数并自动取消（1-480）
+             * @default 90
+             */
+            regular_cancel_minutes: number;
         };
         /**
          * TokenResponse
@@ -3300,43 +3673,6 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
-                };
-            };
-        };
-    };
-    upload_image_api_v1_common_upload_image_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_upload_image_api_v1_common_upload_image_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -5889,6 +6225,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description 幂等键（可选） */
+                "Idempotency-Key"?: string | null;
                 authorization?: string | null;
             };
             path?: never;
@@ -5939,6 +6277,8 @@ export interface operations {
                 upcoming?: boolean;
                 /** @description 是否排除已取消的记录（小程序端使用） */
                 exclude_cancelled?: boolean;
+                /** @description 关键词模糊检索（学员昵称/手机号、课程名、排期ID） */
+                keyword?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -6196,6 +6536,45 @@ export interface operations {
             };
         };
     };
+    admin_cancel_booking_api_v1_bookings__booking_id__admin_cancel_post: {
+        parameters: {
+            query?: {
+                /** @description 取消原因 */
+                reason?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                /** @description 预约ID */
+                booking_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_teachers_api_v1_teachers__get: {
         parameters: {
             query?: never;
@@ -6269,6 +6648,47 @@ export interface operations {
                 authorization?: string | null;
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_teacher_api_v1_teachers__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: number;
+            };
             cookie?: never;
         };
         requestBody: {
@@ -6917,6 +7337,41 @@ export interface operations {
             };
         };
     };
+    delete_cancelled_card_api_v1_membership_cards__card_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                card_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_card_affected_bookings_api_v1_membership_cards__card_id__affected_bookings_get: {
         parameters: {
             query?: {
@@ -7327,6 +7782,43 @@ export interface operations {
             };
         };
     };
+    batch_delete_cards_api_v1_membership_cards_batch_delete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipCardBatchDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_transactions_api_v1_membership_transactions_get: {
         parameters: {
             query?: {
@@ -7365,6 +7857,389 @@ export interface operations {
             };
         };
     };
+    upload_image_api_v1_upload_image_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_image_api_v1_upload_image_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_object_api_v1_upload__object_key__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                /** @description 上传时返回的 object_key */
+                object_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_object_url_api_v1_upload_url__object_key__get: {
+        parameters: {
+            query?: {
+                /** @description 签名有效期（秒），默认取 OSS_PRESIGN_TTL_SECONDS，仅 OSS 模式生效 */
+                expires_seconds?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                /** @description 上传时返回的 object_key */
+                object_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_api_v1_home_config_draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_draft_api_v1_home_config_draft_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomeConfigDraftUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_home_config_publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_published_api_v1_home_config_published_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_home_config_versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_notification_read_api_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_api_v1_notify_stream_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_api_v1_ai_chat_post: {
         parameters: {
             query?: never;
@@ -7377,6 +8252,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_action_api_v1_ai_actions_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmActionRequest"];
             };
         };
         responses: {
@@ -7484,6 +8394,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_api_v1_asr_transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe_api_v1_asr_transcribe_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

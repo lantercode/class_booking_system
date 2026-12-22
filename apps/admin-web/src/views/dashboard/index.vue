@@ -2,7 +2,7 @@
   <div class="page-container dashboard-page">
     <div class="page-header">
       <h2>控制台</h2>
-      <span style="color: #909399; font-size: 14px">最后更新：刚刚</span>
+      <span style="color: #8e8579; font-size: 14px">最后更新：刚刚</span>
     </div>
 
     <div v-if="loadError" class="dashboard-error-block">
@@ -18,7 +18,7 @@
         <div class="stat-card">
           <div class="stat-card-header">
             <span class="stat-label">总用户数</span>
-            <div class="stat-icon" style="background: linear-gradient(135deg, #667eea, #764ba2)">
+            <div class="stat-icon" style="background: var(--el-color-primary)">
               <el-icon><User /></el-icon>
             </div>
           </div>
@@ -31,7 +31,7 @@
         <div class="stat-card">
           <div class="stat-card-header">
             <span class="stat-label">活跃课程</span>
-            <div class="stat-icon" style="background: linear-gradient(135deg, #f093fb, #f5576c)">
+            <div class="stat-icon" style="background: var(--el-color-success)">
               <el-icon><Reading /></el-icon>
             </div>
           </div>
@@ -44,7 +44,7 @@
         <div class="stat-card">
           <div class="stat-card-header">
             <span class="stat-label">本月排期</span>
-            <div class="stat-icon" style="background: linear-gradient(135deg, #4facfe, #00f2fe)">
+            <div class="stat-icon" style="background: var(--el-color-info)">
               <el-icon><Calendar /></el-icon>
             </div>
           </div>
@@ -57,7 +57,7 @@
         <div class="stat-card">
           <div class="stat-card-header">
             <span class="stat-label">本月预约</span>
-            <div class="stat-icon" style="background: linear-gradient(135deg, #43e97b, #38f9d7)">
+            <div class="stat-icon" style="background: var(--el-color-warning)">
               <el-icon><Checked /></el-icon>
             </div>
           </div>
@@ -160,7 +160,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -175,9 +175,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   margin-top: 16px;
   padding: 40px 0;
 }
@@ -195,7 +195,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }

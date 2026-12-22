@@ -89,11 +89,51 @@ export interface AiChatMessage {
 }
 
 /** AI 对话响应 data POST /ai/chat */
+
+/** 写操作确认卡片的纯展示信息（不进 token，仅用于前端可读渲染） */
+export interface PendingActionDisplay {
+  summary?: string;
+  fields?: Record<string, string>;
+}
+
 export interface PendingAction {
   token: string;
   action: string;
   label: string;
   payload: Record<string, unknown>;
+  display?: PendingActionDisplay;
+}
+
+/** AI 结构化内容块（T-MA-07）：后端可返回多种类型的列表块 */
+export type BlockType =
+  | "schedule_list"
+  | "booking_list"
+  | "course_list"
+  | "card_list"
+  | "card_recommendation"
+  | "transaction_list"
+  | "links";
+
+/** 单个 block 条目：字段由后端按类型填充，前端只消费已知字段并兜底显示 */
+export interface BlockItem {
+  id?: number | string;
+  title?: string;
+  subtitle?: string;
+  /** 排期 / 会员卡 / 预约等业务 ID，用于点击跳转 */
+  schedule_id?: number;
+  card_id?: number;
+  booking_id?: number;
+  /** links 类型使用 */
+  url?: string;
+  [key: string]: unknown;
+}
+
+export interface Block {
+  type: BlockType;
+  title?: string;
+  items?: BlockItem[];
+  /** card_recommendation 等单对象块使用 */
+  data?: Record<string, unknown>;
 }
 
 export interface AiActionResult {
@@ -110,6 +150,10 @@ export interface AiChatResult {
   has_pending_state: boolean;
   latency_ms: number;
   pending_action?: PendingAction | null;
+  /** 结构化内容块（可选） */
+  blocks?: Block[];
+  /** 后端推荐的下一轮快捷问题（可选） */
+  suggestions?: string[];
 }
 
 /** 排期详情 GET /schedules/{id}，字段对齐后端 ScheduleResponse */
@@ -235,6 +279,20 @@ async function refreshToken(): Promise<boolean> {
   }
 }
 
+// F-1：并发 401 单飞。后端 refresh_token 已改为原子轮换（同一令牌只能兑换一次），
+// 多个请求各自刷新时只有第一个成功，后到者会拿到“Token 已失效”并触发登出。
+// 共享同一个刷新 Promise，所有并发等待者复用同一次刷新结果。
+let refreshPromise: Promise<boolean> | null = null;
+
+function refreshTokenOnce(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = refreshToken().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
 async function request<T>(
   url: string,
   method: HttpMethod = "GET",
@@ -301,7 +359,22 @@ async function request<T>(
 
           if (result.code === 401 && !isLoginRequest && retryCount === 0) {
             try {
-              const refreshed = await refreshToken();
+              // 兄弟请求可能已经刷新完成：token 已变化则直接重放，不必再刷新
+              const latestToken = uni.getStorageSync("token");
+              if (latestToken && latestToken !== token) {
+                const retryResult = await request<T>(
+                  url,
+                  method,
+                  data,
+                  headers,
+                  showError,
+                  retryCount + 1,
+                );
+                resolve(retryResult);
+                return;
+              }
+
+              const refreshed = await refreshTokenOnce();
               if (refreshed) {
                 // 显式透传泛型 T，保证重放请求与原请求响应类型一致
                 const retryResult = await request<T>(
@@ -446,7 +519,7 @@ async function uploadFile<T>(
   });
 
   if (result.code === 401 && retryCount === 0) {
-    const refreshed = await refreshToken();
+    const refreshed = await refreshTokenOnce();
     if (refreshed) {
       return uploadFile<T>(url, filePath, formData, retryCount + 1);
     }
@@ -877,7 +950,8 @@ export const aiChatApi = {
   },
 
   clearHistory(session_id: string = "default") {
-    return request(`/ai/history`, "DELETE", { session_id });
+    const query = buildQuery({ session_id });
+    return request(`/ai/history${query}`, "DELETE");
   },
 };
 

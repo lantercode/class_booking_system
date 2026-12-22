@@ -10,6 +10,7 @@
 import os
 from urllib.parse import urlsplit, urlunsplit
 
+import pytest
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -25,6 +26,30 @@ def _with_redis_db(url: str, db: int) -> str:
 _test_db_url = os.getenv("TEST_DATABASE_URL", "").strip()
 if _test_db_url:
     os.environ["DATABASE_URL"] = _test_db_url
+
+# S-3：测试套件在 110s 内会发起数十次登录/注册，若启用按 IP 限流（默认 10/分钟）
+# 会互相打满窗口导致用例随机失败。测试环境默认关闭，限流行为由
+# tests/unit/test_auth_rate_limit.py 直接构造中间件覆盖。
+os.environ.setdefault("AUTH_RATE_LIMIT", "0")
+
+# 测试环境禁用连接池：pytest-asyncio 为每个用例创建独立事件循环，
+# 池化连接会绑定到上一个已关闭的 loop，触发 asyncpg
+# "attached to a different loop"（历史 flaky 的真因，与业务代码无关）。
+os.environ.setdefault("DB_POOL_DISABLED", "true")
+
+
+@pytest.fixture(autouse=True)
+def _reset_tenant_context():
+    """每个用例前后清空租户 ContextVar。
+
+    部分用例会 set_tenant_id 但不复位；session 级事件循环下会泄漏到后续用例
+    （如 test_tenant_isolation 断言"无租户上下文"时读到上一个用例的 1）。
+    """
+    from app.core.tenant_context import set_tenant_id
+
+    set_tenant_id(None)
+    yield
+    set_tenant_id(None)
 
 # Redis 同样必须隔离：RBAC 权限缓存 Key 为 perms:{tenant_id}:{user_id}，
 # 若与开发/生产共用同一个 Redis 库，测试写入的假权限（如 perm:0..19）
@@ -43,7 +68,6 @@ import asyncio
 import threading
 import time
 
-import pytest
 from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy import select, text

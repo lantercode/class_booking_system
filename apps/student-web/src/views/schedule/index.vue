@@ -514,7 +514,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .schedule-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -524,18 +524,18 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .header-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
   }
 }
 
 .calendar-section {
-  background: #fff;
+  background: var(--card);
   margin: 16px;
   border-radius: 12px;
   padding: 16px;
@@ -549,7 +549,7 @@ onMounted(() => {
     .month-label {
       font-size: 16px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
     }
   }
 
@@ -561,7 +561,7 @@ onMounted(() => {
 
     .weekday-item {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
       padding: 4px 0;
     }
   }
@@ -583,7 +583,7 @@ onMounted(() => {
     transition: background 0.2s;
     position: relative;
 
-    &:hover { background: #f0f2f5; }
+    &:hover { background: var(--paper); }
 
     &.is-other-month {
       opacity: 0.3;
@@ -592,11 +592,11 @@ onMounted(() => {
 
     &.is-today {
       background: #ecf5ff;
-      .date-num { color: #667eea; font-weight: 700; }
+      .date-num { color: var(--el-color-primary); font-weight: 700; }
     }
 
     &.is-selected {
-      background: #667eea;
+      background: var(--el-color-primary);
       .date-num { color: #fff; font-weight: 700; }
     }
 
@@ -605,7 +605,7 @@ onMounted(() => {
         width: 5px;
         height: 5px;
         border-radius: 50%;
-        background: #f56c6c;
+        background: var(--el-color-danger);
         position: absolute;
         bottom: 4px;
       }
@@ -613,7 +613,7 @@ onMounted(() => {
 
     .date-num {
       font-size: 14px;
-      color: #303133;
+      color: #1a1a1a;
     }
   }
 }
@@ -621,12 +621,12 @@ onMounted(() => {
 .slots-section {
   margin: 0 16px 16px;
   padding: 16px;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
 
   h3 {
     font-size: 15px;
-    color: #303133;
+    color: #1a1a1a;
     margin-bottom: 12px;
   }
 
@@ -643,16 +643,16 @@ onMounted(() => {
   }
 
   .slot-card {
-    border: 1px solid #ebeef5;
+    border: 1px solid var(--line);
     border-radius: 10px;
     padding: 14px;
     transition: border-color 0.2s;
 
-    &:hover { border-color: #667eea; }
+    &:hover { border-color: var(--el-color-primary); }
 
     &.is-full {
       opacity: 0.6;
-      background: #fafafa;
+      background: var(--paper-2);
     }
 
     .slot-time {
@@ -664,7 +664,7 @@ onMounted(() => {
       .time-range {
         font-size: 15px;
         font-weight: 600;
-        color: #303133;
+        color: #1a1a1a;
       }
     }
 
@@ -696,8 +696,8 @@ onMounted(() => {
     padding: 8px 0;
     border-bottom: 1px solid #f0f0f0;
 
-    .label { color: #909399; font-size: 14px; }
-    .value { color: #303133; font-size: 14px; font-weight: 500; }
+    .label { color: #8e8579; font-size: 14px; }
+    .value { color: #1a1a1a; font-size: 14px; font-weight: 500; }
   }
 }
 </style>

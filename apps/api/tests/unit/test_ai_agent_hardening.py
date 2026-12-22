@@ -75,7 +75,7 @@ async def test_identity_arguments_cannot_override_trusted_context(monkeypatch):
     """模型/前端即使把 user_id / tenant_id 塞进 arguments，也只会使用可信上下文。"""
     captured: dict = {}
 
-    async def fake_handler(*, user_id=None, tenant_id=None):
+    async def fake_handler(*, user_id=None, tenant_id=None, idempotency_key=None):
         captured.update({"user_id": user_id, "tenant_id": tenant_id})
         return ToolOutcome("success", "ok")
 
@@ -98,7 +98,7 @@ async def test_execute_tool_rejects_polluted_request_context(monkeypatch):
     """ToolContext 与请求级 ContextVar 不一致时拒绝，避免静默覆盖成他人身份。"""
     calls: list[str] = []
 
-    async def fake_handler(*, user_id=None, tenant_id=None):
+    async def fake_handler(*, user_id=None, tenant_id=None, idempotency_key=None):
         calls.append("called")
         return ToolOutcome("success", "ok")
 

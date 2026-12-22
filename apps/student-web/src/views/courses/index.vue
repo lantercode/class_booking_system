@@ -86,7 +86,11 @@
           @click="goToCourse(course.id)"
         >
           <div class="card-cover">
-            <img :src="course.cover" :alt="course.name" />
+            <img
+              :src="course.cover"
+              :alt="course.name"
+              :style="{ objectFit: course.cover === COVER_PLACEHOLDER ? 'contain' : 'cover' }"
+            />
             <div class="cover-overlay">
               <div class="difficulty-badge" :class="'difficulty-' + course.difficulty">
                 {{ getDifficultyLabel(course.difficulty) }}
@@ -152,7 +156,7 @@ interface CourseView {
   status: number
 }
 
-const COVER_PLACEHOLDER = 'https://picsum.photos/seed/dance/400/240'
+const COVER_PLACEHOLDER = '/ballet-course-default.webp'
 const LEVEL_MAP: Record<string, string> = {
   '入门': 'beginner',
   '初级': 'beginner',
@@ -238,7 +242,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .courses-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: linear-gradient(180deg, #faf8f5 0%, #f5f2ed 30%, #faf8f5 100%);
 }
 
 .courses-header {
@@ -265,7 +269,7 @@ onMounted(() => {
 
     .header-sub {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
       margin-left: 4px;
     }
   }
@@ -287,7 +291,7 @@ onMounted(() => {
       transition: background 0.2s;
 
       &:hover {
-        background: #f5f7fa;
+        background: var(--paper);
       }
 
       .nickname {
@@ -304,10 +308,10 @@ onMounted(() => {
   position: relative;
   margin: 20px 24px;
   padding: 40px 32px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  background: linear-gradient(135deg, #c9a66b 0%, #b8956a 50%, #d4b885 100%);
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(102, 126, 234, 0.25);
+  box-shadow: 4px 4px 0 rgba(26,26,26,.08);
 
   .hero-content {
     position: relative;
@@ -381,19 +385,19 @@ onMounted(() => {
       font-size: 14px;
       font-weight: 500;
       color: #606266;
-      background: #fff;
+      background: var(--card);
       cursor: pointer;
       transition: all 0.25s;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
       &.active {
-        background: linear-gradient(135deg, #667eea, #764ba2);
+        background: linear-gradient(135deg, #c9a66b, #b8956a);
         color: #fff;
-        box-shadow: 0 4px 16px rgba(102, 126, 234, 0.35);
+        box-shadow: 3px 3px 0 rgba(26,26,26,.06);
       }
 
       &:hover:not(.active) {
-        color: #667eea;
+        color: var(--el-color-primary);
         background: #f0f2ff;
       }
     }
@@ -425,16 +429,15 @@ onMounted(() => {
 }
 
 .course-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 20px;
   overflow: hidden;
   cursor: pointer;
   transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1.2);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.06);
 
   &:hover {
-    transform: translateY(-6px);
-    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
+    box-shadow: 4px 4px 0 rgba(26,26,26,.08);
 
     .card-cover img {
       transform: scale(1.08);
@@ -507,7 +510,7 @@ onMounted(() => {
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 
       &.difficulty-beginner {
-        background: rgba(103, 194, 58, 0.75);
+        background: rgba(124, 185, 134, 0.75);
       }
 
       &.difficulty-intermediate {
@@ -515,7 +518,7 @@ onMounted(() => {
       }
 
       &.difficulty-advanced {
-        background: rgba(245, 108, 108, 0.75);
+        background: rgba(212, 132, 122, 0.75);
       }
     }
 
@@ -526,12 +529,12 @@ onMounted(() => {
       box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
 
       &.online {
-        background: #67c23a;
+        background: var(--el-color-success);
         animation: pulse-dot 2s infinite;
       }
 
       &.offline {
-        background: #909399;
+        background: #8e8579;
       }
     }
   }
@@ -551,7 +554,7 @@ onMounted(() => {
       border-radius: 10px;
       font-size: 11px;
       font-weight: 500;
-      color: #667eea;
+      color: var(--el-color-primary);
       background: #f0f2ff;
     }
   }
@@ -567,7 +570,7 @@ onMounted(() => {
 
   .card-desc {
     font-size: 13px;
-    color: #909399;
+    color: #8e8579;
     margin: 0 0 12px;
     line-height: 1.5;
     overflow: hidden;
@@ -586,7 +589,7 @@ onMounted(() => {
       align-items: center;
       gap: 6px;
       font-size: 13px;
-      color: #909399;
+      color: #8e8579;
 
       .el-icon {
         font-size: 14px;
@@ -606,21 +609,21 @@ onMounted(() => {
       .price-symbol {
         font-size: 14px;
         font-weight: 700;
-        color: #f56c6c;
+        color: var(--el-color-danger);
         vertical-align: top;
       }
 
       .price-value {
         font-size: 26px;
         font-weight: 800;
-        color: #f56c6c;
+        color: var(--el-color-danger);
         letter-spacing: -1px;
         line-height: 1;
       }
 
       .price-unit {
         font-size: 12px;
-        color: #909399;
+        color: #8e8579;
         margin-left: 2px;
       }
     }
@@ -633,7 +636,7 @@ onMounted(() => {
       color: #c0c4cc;
       padding: 4px 10px;
       border-radius: 10px;
-      background: #f5f7fa;
+      background: var(--paper);
     }
   }
 }
@@ -641,10 +644,10 @@ onMounted(() => {
 @keyframes pulse-dot {
   0%,
   100% {
-    box-shadow: 0 0 0 3px rgba(103, 194, 58, 0.3);
+    box-shadow: 0 0 0 3px rgba(124, 185, 134, 0.3);
   }
   50% {
-    box-shadow: 0 0 0 8px rgba(103, 194, 58, 0.1);
+    box-shadow: 0 0 0 8px rgba(124, 185, 134, 0.1);
   }
 }
 

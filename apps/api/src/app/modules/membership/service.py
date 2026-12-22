@@ -12,11 +12,16 @@ Membership Card Service - 会员卡业务逻辑层
 import logging
 from datetime import UTC, datetime, timedelta
 
-from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import PermissionException
+from app.core.exceptions import (
+    BusinessException,
+    DanceSaasException,
+    NotFoundException,
+    PermissionException,
+    ValidationException,
+)
 from app.core.rbac.checker import check_roles
 from app.modules.membership.models import (
     CardStatus,
@@ -135,7 +140,7 @@ class MembershipCardService:
         """获取产品详情"""
         product = await self.product_repo.get_by_id(db, product_id)
         if not product:
-            raise HTTPException(status_code=404, detail="产品不存在")
+            raise NotFoundException("产品不存在")
         return product
 
     async def list_products(
@@ -180,7 +185,7 @@ class MembershipCardService:
 
         # 检查是否已下架
         if product.status != ProductStatus.OFFLINE.value:
-            raise HTTPException(status_code=400, detail="请先下架该产品后再删除")
+            raise ValidationException("请先下架该产品后再删除")
 
         # 检查是否有关联的有效会员卡（排除已作废的卡）
         # 有效状态：PENDING(0), ACTIVE(1), EXPIRED(2), FROZEN(3)
@@ -199,10 +204,7 @@ class MembershipCardService:
         )
         card_count = result.scalar() or 0
         if card_count > 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"该卡类型已被 {card_count} 张有效会员卡使用，无法删除。请先作废或退款关联的会员卡。",
-            )
+            raise ValidationException(f"该卡类型已被 {card_count} 张有效会员卡使用，无法删除。请先作废或退款关联的会员卡。")
 
         # 检查是否有关联的消费流水
         result = await db.execute(
@@ -214,10 +216,7 @@ class MembershipCardService:
         )
         txn_count = result.scalar() or 0
         if txn_count > 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"该卡类型已有 {txn_count} 条消费流水，无法删除。历史数据需要保留。",
-            )
+            raise ValidationException(f"该卡类型已有 {txn_count} 条消费流水，无法删除。历史数据需要保留。")
 
         product.deleted_at = datetime.now(UTC)
         await db.flush()
@@ -245,9 +244,9 @@ class MembershipCardService:
             try:
                 await self.delete_product(db, product_id, tenant_id)
                 success_count += 1
-            except HTTPException as e:
+            except DanceSaasException as e:
                 failed_count += 1
-                failed_products.append({"product_id": product_id, "error": e.detail})
+                failed_products.append({"product_id": product_id, "error": e.msg})
             except Exception as e:
                 failed_count += 1
                 failed_products.append({"product_id": product_id, "error": str(e)})
@@ -265,7 +264,7 @@ class MembershipCardService:
         """恢复已删除的产品（从回收站恢复）"""
         product = await self.product_repo.restore_product(db, product_id)
         if not product:
-            raise HTTPException(status_code=404, detail="产品不存在或未被删除")
+            raise NotFoundException("产品不存在或未被删除")
         return product
 
     async def list_deleted_products(
@@ -310,7 +309,7 @@ class MembershipCardService:
         if data.product_id:
             product = await self.product_repo.get_by_id(db, data.product_id)
             if not product:
-                raise HTTPException(status_code=404, detail="产品不存在")
+                raise NotFoundException("产品不存在")
 
         # 检查学员是否已有同课程类型的有效卡（防止不同产品但课程类型重叠）
         now = datetime.now(UTC)
@@ -323,10 +322,7 @@ class MembershipCardService:
         )
         # 所有卡必须指定适用课程类型才可用：发卡阶段即拒绝，避免产生“有效但不可预约”的卡
         if not new_card_course_type:
-            raise HTTPException(
-                status_code=400,
-                detail="会员卡必须指定适用课程类型，请先配置卡产品或选择课程类型",
-            )
+            raise ValidationException("会员卡必须指定适用课程类型，请先配置卡产品或选择课程类型")
 
         # F6.3 T6.3.1：期卡发卡强制 PENDING、有效期留空，由首次完成课程时激活；
         # 发卡期不做“同课程类型时间重叠”与续卡最早生效计算。
@@ -419,10 +415,7 @@ class MembershipCardService:
                         f" 如需续卡，最早生效时间为 {earliest_date.strftime('%Y-%m-%d')}。"
                     )
 
-                raise HTTPException(
-                    status_code=409,
-                    detail=detail_msg,
-                )
+                raise BusinessException(detail_msg, code=409)
 
         # 如果是续卡模式，计算新卡的最早生效时间
         earliest_valid_from = None
@@ -456,10 +449,7 @@ class MembershipCardService:
 
         # 次卡和期卡必须有有效天数
         if card_type in [CardType.COUNT.value, CardType.PERIOD.value] and not validity_days:
-            raise HTTPException(
-                status_code=400,
-                detail=f"{'次卡' if card_type == CardType.COUNT.value else '期卡'}必须设置有效天数（validity_days）",
-            )
+            raise ValidationException(f"{'次卡' if card_type == CardType.COUNT.value else '期卡'}必须设置有效天数（validity_days）")
 
         if card_type == CardType.PERIOD.value:
             # F6.3 T6.3.1：期卡发卡强制 PENDING，生效/到期时间留空，
@@ -485,11 +475,8 @@ class MembershipCardService:
 
             # 续卡场景：如果用户传入的生效时间早于最早允许时间，则拒绝
             if earliest_valid_from and valid_from < earliest_valid_from:
-                raise HTTPException(
-                    status_code=409,
-                    detail=f"续卡生效时间不能早于 {earliest_valid_from.strftime('%Y-%m-%d')}（旧卡到期时间的次日）。"
-                    f"如需立即生效，请先将旧卡作废或冻结。",
-                )
+                raise BusinessException(f"续卡生效时间不能早于 {earliest_valid_from.strftime('%Y-%m-%d')}（旧卡到期时间的次日）。"
+                    f"如需立即生效，请先将旧卡作废或冻结。", code=409)
 
             # 生效时间的时分秒统一为 00:00:00
             valid_from = datetime(
@@ -558,10 +545,10 @@ class MembershipCardService:
         """获取会员卡详情"""
         card = await self.card_repo.get_by_id(db, card_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         # 多租户隔离验证
         if card.tenant_id != tenant_id:
-            raise HTTPException(status_code=403, detail="无权访问此会员卡")
+            raise PermissionException("无权访问此会员卡")
         return card
 
     async def get_card_for_requester(
@@ -619,7 +606,7 @@ class MembershipCardService:
         card = result.scalar_one_or_none()
 
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
 
         return card
 
@@ -781,48 +768,39 @@ class MembershipCardService:
         """
         card = await self.card_repo.get_by_id(db, card_id)
         if not card or card.tenant_id != tenant_id:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.student_id != student_id:
-            raise HTTPException(status_code=403, detail="无权使用此会员卡")
+            raise PermissionException("无权使用此会员卡")
 
         if card.card_type == CardType.COUNT.value:
             if card.status != CardStatus.ACTIVE.value:
-                raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
+                raise ValidationException("会员卡状态异常，无法预约")
         elif card.card_type == CardType.UNLIMITED.value:
             if card.status != CardStatus.ACTIVE.value:
-                raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
+                raise ValidationException("会员卡状态异常，无法预约")
         elif card.card_type == CardType.PERIOD.value:
             # ACTIVE：已激活；PENDING 且 valid_from IS NULL：D9 可预约
             # 为什么valid_from IS NULL 他就是可预约的
             # 因为D9会员卡，valid_from是可选的，如果valid_from是None，那么就默认是已激活状态。
             if card.status != CardStatus.ACTIVE.value and not self.is_period_pending_bookable(card):
-                raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
+                raise ValidationException("会员卡状态异常，无法预约")
         else:
-            raise HTTPException(status_code=400, detail="会员卡类型异常，无法预约")
+            raise ValidationException("会员卡类型异常，无法预约")
 
         # D4：按排期日判断有效期（含 expire_at 当天）
         schedule_date = schedule_start_at.date()
         if card.valid_from is not None and schedule_date < card.valid_from.date():
-            raise HTTPException(
-                status_code=400,
-                detail=f"会员卡尚未生效，生效时间：{card.valid_from.strftime('%Y-%m-%d')}",
-            )
+            raise ValidationException(f"会员卡尚未生效，生效时间：{card.valid_from.strftime('%Y-%m-%d')}")
         if card.expire_at is not None and schedule_date > card.expire_at.date():
-            raise HTTPException(
-                status_code=400,
-                detail=f"会员卡已过期，到期时间：{card.expire_at.strftime('%Y-%m-%d')}",
-            )
+            raise ValidationException(f"会员卡已过期，到期时间：{card.expire_at.strftime('%Y-%m-%d')}")
 
         # 所有卡必须指定适用课程类型才可用：未指定类型的「不限」卡不可用于预约
         if not card.applicable_course_type_code:
-            raise HTTPException(
-                status_code=400,
-                detail="该会员卡未指定适用课程类型，不可用于预约",
-            )
+            raise ValidationException("该会员卡未指定适用课程类型，不可用于预约")
         if not course_type_code or card.applicable_course_type_code != course_type_code:
-            raise HTTPException(status_code=400, detail="该会员卡不适用于此课程类型")
+            raise ValidationException("该会员卡不适用于此课程类型")
         if card.applicable_course_ids and course_id not in card.applicable_course_ids:
-            raise HTTPException(status_code=400, detail="该会员卡不适用于此课程")
+            raise ValidationException("该会员卡不适用于此课程")
 
         return {
             "card_type": card.card_type,
@@ -877,21 +855,19 @@ class MembershipCardService:
         )
         card = next((c for c in cards if c.id == card_id), None)
         if card is None:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.tenant_id != tenant_id:
-            raise HTTPException(status_code=403, detail="无权使用此会员卡")
+            raise PermissionException("无权使用此会员卡")
 
         if not self.is_period_pending_bookable(card):
-            raise HTTPException(status_code=400, detail="会员卡状态异常，无法预约")
+            raise ValidationException("会员卡状态异常，无法预约")
 
         validity_days = card.validity_days
         if not validity_days and card.product_id:
             product = await self.product_repo.get_by_id(db, card.product_id)
             validity_days = product.validity_days if product else None
         if not validity_days:
-            raise HTTPException(
-                status_code=400, detail="期卡缺少有效天数，无法预约，请联系管理员"
-            )
+            raise ValidationException("期卡缺少有效天数，无法预约，请联系管理员")
 
         anchor = anchor_start_at or schedule_start_at
         if anchor.tzinfo is None:
@@ -913,9 +889,7 @@ class MembershipCardService:
             <= schedule_date
             <= expected_expire_at.date()
         ):
-            raise HTTPException(
-                status_code=400, detail="该排期超出此期卡的有效期窗口"
-            )
+            raise ValidationException("该排期超出此期卡的有效期窗口")
 
         # 冲突集合：同学员、同租户、同课程类型、排除自身、有效期均非空
         if card.applicable_course_type_code:
@@ -935,10 +909,7 @@ class MembershipCardService:
                     expected_valid_from <= existing_card.expire_at
                     and existing_card.valid_from <= expected_expire_at
                 ):
-                    raise HTTPException(
-                        status_code=409,
-                        detail="期卡生效区间与已有会员卡重叠，无法预约",
-                    )
+                    raise BusinessException("期卡生效区间与已有会员卡重叠，无法预约", code=409)
 
         return card
 
@@ -969,7 +940,7 @@ class MembershipCardService:
 
         card = await self.card_repo.get_by_id(db, card_id)
         if not card or card.tenant_id != tenant_id:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.card_type != CardType.PERIOD.value:
             return card
 
@@ -978,7 +949,7 @@ class MembershipCardService:
         )
         locked_card = next((c for c in cards if c.id == card_id), None)
         if locked_card is None:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         card = locked_card
 
         # 锁后状态重检
@@ -998,7 +969,7 @@ class MembershipCardService:
             )
             return card
         if card.status != CardStatus.PENDING.value:
-            raise HTTPException(status_code=400, detail="会员卡状态异常，无法激活")
+            raise ValidationException("会员卡状态异常，无法激活")
 
         validity_days = card.validity_days
         if not validity_days and card.product_id:
@@ -1010,7 +981,7 @@ class MembershipCardService:
                 card.id,
                 booking_id,
             )
-            raise HTTPException(status_code=400, detail="期卡缺少有效天数，无法激活")
+            raise ValidationException("期卡缺少有效天数，无法激活")
 
         start_at = schedule_start_at
         if start_at.tzinfo is None:
@@ -1046,10 +1017,7 @@ class MembershipCardService:
                         card.id,
                         existing_card.id,
                     )
-                    raise HTTPException(
-                        status_code=409,
-                        detail="期卡生效区间与已有会员卡重叠，无法激活",
-                    )
+                    raise BusinessException("期卡生效区间与已有会员卡重叠，无法激活", code=409)
 
         card.status = CardStatus.ACTIVE.value
         card.valid_from = valid_from
@@ -1108,11 +1076,17 @@ class MembershipCardService:
         days: int = 7,
         credits_threshold: int = 3,
         limit: int = 200,
+        student_ids: list[int] | None = None,
     ) -> list[dict]:
         """查询续费预警清单（只读）：即将到期或剩余课时不足的 ACTIVE 卡。
 
         业务判定完全由代码完成，模型只负责把结构化结果写成自然语言。
+        ``student_ids`` 用于收敛数据范围（如教师只看本人可管理学员）：
+        ``None`` = 全租户（管理员），空列表 = 直接返回空（不做全租户兜底查询）。
         """
+        if student_ids is not None and not student_ids:
+            return []
+
         before = datetime.now(UTC) + timedelta(days=days)
         items = await self.card_repo.list_renewal_alerts(
             db,
@@ -1120,6 +1094,7 @@ class MembershipCardService:
             before=before,
             credits_threshold=credits_threshold,
             limit=limit,
+            student_ids=student_ids,
         )
 
         now = datetime.now(UTC)
@@ -1253,7 +1228,7 @@ class MembershipCardService:
 
         schedule = await ScheduleService().get_schedule_by_id(db, schedule_id)
         if schedule.tenant_id != tenant_id:
-            raise HTTPException(status_code=404, detail="排期不存在")
+            raise NotFoundException("排期不存在")
 
         cards = await self.card_repo.get_all_cards_by_student(db, student_id, tenant_id)
         available: list[dict] = []
@@ -1438,26 +1413,23 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status == CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡已处于冻结状态")
+            raise ValidationException("会员卡已处于冻结状态")
         if card.status == CardStatus.EXPIRED.value:
-            raise HTTPException(status_code=400, detail="会员卡已过期，无法冻结")
+            raise ValidationException("会员卡已过期，无法冻结")
         if card.status == CardStatus.CANCELLED.value:
-            raise HTTPException(status_code=400, detail="会员卡已作废，无法冻结")
+            raise ValidationException("会员卡已作废，无法冻结")
         # F6.3 T6.3.6：未激活（PENDING）卡没有有效期，禁止冻结，
         # 避免冻结顺延逻辑把 expire_at 写成 NULL + 天数错乱。
         if card.status == CardStatus.PENDING.value:
-            raise HTTPException(status_code=400, detail="未激活卡不可冻结")
+            raise ValidationException("未激活卡不可冻结")
 
         now = datetime.now(UTC)
 
         # 如果卡已过期（expire_at < now），不允许冻结
         if card.expire_at and card.expire_at < now:
-            raise HTTPException(
-                status_code=400,
-                detail=f"会员卡已于 {card.expire_at.strftime('%Y-%m-%d %H:%M')} 过期，无法冻结",
-            )
+            raise ValidationException(f"会员卡已于 {card.expire_at.strftime('%Y-%m-%d %H:%M')} 过期，无法冻结")
 
         # 计算并保存冻结时的剩余天数（用于解冻时重新计算有效期）
         if card.expire_at:
@@ -1730,9 +1702,9 @@ class MembershipCardService:
         """解冻会员卡（提前解冻）"""
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status != CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡未处于冻结状态")
+            raise ValidationException("会员卡未处于冻结状态")
 
         now = datetime.now(UTC)
 
@@ -1740,10 +1712,7 @@ class MembershipCardService:
         if conflict_check["has_conflict"]:
             card_count = len(conflict_check["conflict_cards"])
             conflict_type = card.applicable_course_type_code
-            raise HTTPException(
-                status_code=409,
-                detail=f"解冻后将与 {card_count} 张同课程类型的期卡（{conflict_type}）产生时间冲突。请先将冲突期卡作废或冻结后再解冻。",
-            )
+            raise BusinessException(f"解冻后将与 {card_count} 张同课程类型的期卡（{conflict_type}）产生时间冲突。请先将冲突期卡作废或冻结后再解冻。", code=409)
 
         # 根据冻结时保存的剩余天数重新计算有效期
         if card.frozen_remaining_days is not None and card.frozen_remaining_days > 0:
@@ -1772,14 +1741,14 @@ class MembershipCardService:
         """学员提前解冻会员卡"""
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.student_id != student_id:
-            raise HTTPException(status_code=403, detail="无权操作此会员卡")
+            raise PermissionException("无权操作此会员卡")
         if card.status != CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡未处于冻结状态")
+            raise ValidationException("会员卡未处于冻结状态")
 
         if card.frozen_until is None:
-            raise HTTPException(status_code=400, detail="无限期冻结，请联系管理员处理")
+            raise ValidationException("无限期冻结，请联系管理员处理")
 
         now = datetime.now(UTC)
 
@@ -1787,10 +1756,7 @@ class MembershipCardService:
         if conflict_check["has_conflict"]:
             card_count = len(conflict_check["conflict_cards"])
             conflict_type = card.applicable_course_type_code
-            raise HTTPException(
-                status_code=409,
-                detail=f"解冻后将与 {card_count} 张同课程类型的期卡（{conflict_type}）产生时间冲突。请先将冲突期卡作废或冻结后再解冻。",
-            )
+            raise BusinessException(f"解冻后将与 {card_count} 张同课程类型的期卡（{conflict_type}）产生时间冲突。请先将冲突期卡作废或冻结后再解冻。", code=409)
 
         # 根据冻结时保存的剩余天数重新计算有效期
         if card.frozen_remaining_days is not None and card.frozen_remaining_days > 0:
@@ -1826,22 +1792,20 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status != CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡未处于冻结状态")
+            raise ValidationException("会员卡未处于冻结状态")
 
         now = datetime.now(UTC)
 
         if not force:
             conflict_check = await self.check_card_conflict(db, card_id, tenant_id)
             if conflict_check["has_conflict"]:
-                raise HTTPException(
-                    status_code=409,
-                    detail={
-                        "message": f"解冻后将与 {conflict_check['conflict_count']} 张同课程类型的期卡产生时间冲突",
-                        "conflict_cards": conflict_check["conflict_cards"],
-                        "suggestion": "请使用 force=true 参数强制解冻，或先处理冲突卡",
-                    },
+                raise BusinessException(
+                    f"解冻后将与 {conflict_check['conflict_count']} 张同课程类型的期卡产生时间冲突，"
+                    "请使用 force=true 参数强制解冻，或先处理冲突卡",
+                    code=409,
+                    errors=[f"冲突卡ID: {c.id}" for c in conflict_check["conflict_cards"]],
                 )
 
         # 根据冻结时保存的剩余天数重新计算有效期
@@ -1899,9 +1863,9 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status != CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡未处于冻结状态")
+            raise ValidationException("会员卡未处于冻结状态")
 
         cancelled_cards = []
         failed_cards = []
@@ -1949,10 +1913,10 @@ class MembershipCardService:
 
                 cancelled_cards.append(conflict_card)
 
-            except HTTPException as e:
+            except DanceSaasException as e:
                 failed_cards.append({
                     "card_id": conflict_id,
-                    "error": e.detail
+                    "error": e.msg
                 })
             except Exception as e:
                 failed_cards.append({
@@ -1961,12 +1925,9 @@ class MembershipCardService:
                 })
 
         if failed_cards:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "message": "部分冲突卡作废失败",
-                    "failed_cards": failed_cards,
-                },
+            raise ValidationException(
+                "部分冲突卡作废失败",
+                errors=[f"卡{item['card_id']}: {item['error']}" for item in failed_cards],
             )
 
         now = datetime.now(UTC)
@@ -2033,9 +1994,9 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status != CardStatus.FROZEN.value:
-            raise HTTPException(status_code=400, detail="会员卡未处于冻结状态")
+            raise ValidationException("会员卡未处于冻结状态")
 
         frozen_cards = []
         failed_cards = []
@@ -2089,10 +2050,10 @@ class MembershipCardService:
 
                 frozen_cards.append(conflict_card)
 
-            except HTTPException as e:
+            except DanceSaasException as e:
                 failed_cards.append({
                     "card_id": conflict_id,
-                    "error": e.detail
+                    "error": e.msg
                 })
             except Exception as e:
                 failed_cards.append({
@@ -2101,12 +2062,9 @@ class MembershipCardService:
                 })
 
         if failed_cards:
-            raise HTTPException(
-                status_code=400,
-                detail={
-                    "message": "部分冲突卡冻结失败",
-                    "failed_cards": failed_cards,
-                },
+            raise ValidationException(
+                "部分冲突卡冻结失败",
+                errors=[f"卡{item['card_id']}: {item['error']}" for item in failed_cards],
             )
 
         now = datetime.now(UTC)
@@ -2246,25 +2204,22 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.student_id != student_id:
-            raise HTTPException(status_code=403, detail="无权操作此会员卡")
+            raise PermissionException("无权操作此会员卡")
         if card.status not in [CardStatus.PENDING.value, CardStatus.FROZEN.value]:
-            raise HTTPException(status_code=400, detail="会员卡状态不允许激活")
+            raise ValidationException("会员卡状态不允许激活")
 
         # 如果是冻结状态，验证是否允许提前激活
         if card.status == CardStatus.FROZEN.value:
             # 检查是否有冻结到期时间
             if card.frozen_until is None:
-                raise HTTPException(status_code=400, detail="无限期冻结，请联系管理员处理")
+                raise ValidationException("无限期冻结，请联系管理员处理")
 
             now = datetime.now(UTC)
             # 如果冻结还未到期，不允许学员提前激活（需要管理员操作）
             if card.frozen_until > now:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"会员卡冻结中，到期时间：{card.frozen_until.strftime('%Y-%m-%d %H:%M')}，请联系管理员提前解冻",
-                )
+                raise ValidationException(f"会员卡冻结中，到期时间：{card.frozen_until.strftime('%Y-%m-%d %H:%M')}，请联系管理员提前解冻")
 
             # 冻结已到期，清除冻结信息
             card.frozen_reason = None
@@ -2315,10 +2270,7 @@ class MembershipCardService:
 
         if conflicting_cards:
             card_count = len(conflicting_cards)
-            raise HTTPException(
-                status_code=409,
-                detail=f"该学员已有 {card_count} 张同课程类型的期卡（{new_card_course_type}）生效区间重叠。请先将旧期卡作废或冻结后再激活新卡。",
-            )
+            raise BusinessException(f"该学员已有 {card_count} 张同课程类型的期卡（{new_card_course_type}）生效区间重叠。请先将旧期卡作废或冻结后再激活新卡。", code=409)
 
         card.status = CardStatus.ACTIVE.value
         # valid_from 和 expire_at 已在上面设置，无需重复设置
@@ -2346,9 +2298,9 @@ class MembershipCardService:
         """管理员手动激活会员卡"""
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status != CardStatus.PENDING.value:
-            raise HTTPException(status_code=400, detail="会员卡已激活或已过期，无法重复激活")
+            raise ValidationException("会员卡已激活或已过期，无法重复激活")
 
         now = datetime.now(UTC)
 
@@ -2395,10 +2347,7 @@ class MembershipCardService:
 
         if conflicting_cards:
             card_count = len(conflicting_cards)
-            raise HTTPException(
-                status_code=409,
-                detail=f"该学员已有 {card_count} 张同课程类型的期卡（{new_card_course_type}）生效区间重叠。请先将旧期卡作废或冻结后再激活新卡。",
-            )
+            raise BusinessException(f"该学员已有 {card_count} 张同课程类型的期卡（{new_card_course_type}）生效区间重叠。请先将旧期卡作废或冻结后再激活新卡。", code=409)
 
         card.status = CardStatus.ACTIVE.value
         # valid_from 和 expire_at 已在上面设置，无需重复设置
@@ -2443,22 +2392,16 @@ class MembershipCardService:
         # 使用悲观锁获取会员卡（SELECT FOR UPDATE）
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if card.status != CardStatus.ACTIVE.value:
-            raise HTTPException(status_code=400, detail="会员卡状态异常，无法扣次")
+            raise ValidationException("会员卡状态异常，无法扣次")
 
         # 期卡有效期验证（预约场景以排期时间为基准）
         check_time = check_at or datetime.now(UTC)
         if check_time.tzinfo is None:
             check_time = check_time.replace(tzinfo=UTC)
         if card.valid_from and check_time < card.valid_from:
-            raise HTTPException(
-                status_code=400,
-                detail=f"会员卡尚未生效，生效时间：{card.valid_from.strftime('%Y-%m-%d')}",
-            )
+            raise ValidationException(f"会员卡尚未生效，生效时间：{card.valid_from.strftime('%Y-%m-%d')}")
         if card.expire_at and check_time > card.expire_at:
-            raise HTTPException(
-                status_code=400,
-                detail=f"会员卡已过期，到期时间：{card.expire_at.strftime('%Y-%m-%d')}",
-            )
+            raise ValidationException(f"会员卡已过期，到期时间：{card.expire_at.strftime('%Y-%m-%d')}")
 
         # 期卡/无限卡：total_credits 为 None，不限制次数
         if card.total_credits is None:
@@ -2466,24 +2409,18 @@ class MembershipCardService:
         else:
             # 次卡：检查余额是否充足
             if card.used_credits >= card.total_credits:
-                raise HTTPException(status_code=400, detail="会员卡次数已用完")
+                raise ValidationException("会员卡次数已用完")
 
             # 数据一致性检查：防止历史数据异常导致负余额
             if card.used_credits < 0:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"会员卡数据异常（已使用次数为负：{card.used_credits}），请联系管理员",
-                )
+                raise BusinessException(f"会员卡数据异常（已使用次数为负：{card.used_credits}），请联系管理员", code=500)
 
             card.used_credits += 1
             balance_after = card.total_credits - card.used_credits
 
             # 最终安全检查：确保余额不为负
             if balance_after < 0:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"会员卡扣次异常（余额计算为负：{balance_after}），请联系管理员检查数据",
-                )
+                raise BusinessException(f"会员卡扣次异常（余额计算为负：{balance_after}），请联系管理员检查数据", code=500)
 
         txn = MembershipCardTransaction(
             tenant_id=tenant_id,
@@ -2528,7 +2465,7 @@ class MembershipCardService:
         if card.card_type != CardType.COUNT.value:
             return card
         if card.used_credits <= 0:
-            raise HTTPException(status_code=400, detail="会员卡已使用次数为0，无法恢复")
+            raise ValidationException("会员卡已使用次数为0，无法恢复")
 
         card.used_credits -= 1
         # 期卡/无限卡：total_credits 为 None，余额记为 0
@@ -2607,11 +2544,11 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status not in [CardStatus.ACTIVE.value, CardStatus.FROZEN.value]:
-            raise HTTPException(status_code=400, detail="会员卡状态异常，无法延期")
+            raise ValidationException("会员卡状态异常，无法延期")
         if not card.expire_at:
-            raise HTTPException(status_code=400, detail="无限卡无需延期")
+            raise ValidationException("无限卡无需延期")
 
         old_expire_at = card.expire_at
         card.expire_at = card.expire_at + timedelta(days=extend_days)
@@ -2646,9 +2583,9 @@ class MembershipCardService:
         """
         card = await self.get_card_with_lock(db, card_id, tenant_id)
         if not card:
-            raise HTTPException(status_code=404, detail="会员卡不存在")
+            raise NotFoundException("会员卡不存在")
         if card.status == CardStatus.CANCELLED.value:
-            raise HTTPException(status_code=400, detail="会员卡已处于作废状态")
+            raise ValidationException("会员卡已处于作废状态")
 
         now = datetime.now(UTC)
         remaining = (card.total_credits or 0) - card.used_credits
@@ -2708,9 +2645,9 @@ class MembershipCardService:
                 # 复用单个作废逻辑
                 await self.cancel_card(db, card_id, tenant_id, reason, operator_id)
                 success_count += 1
-            except HTTPException as e:
+            except DanceSaasException as e:
                 failed_count += 1
-                failed_cards.append({"card_id": card_id, "error": e.detail})
+                failed_cards.append({"card_id": card_id, "error": e.msg})
             except Exception as e:
                 failed_count += 1
                 failed_cards.append({"card_id": card_id, "error": str(e)})
@@ -2750,17 +2687,17 @@ class MembershipCardService:
             try:
                 card = await self.get_card_with_lock(db, card_id, tenant_id)
                 if not card:
-                    raise HTTPException(status_code=404, detail="会员卡不存在")
+                    raise NotFoundException("会员卡不存在")
                 if card.status != CardStatus.CANCELLED.value:
-                    raise HTTPException(status_code=400, detail="仅已作废的会员卡可删除")
+                    raise ValidationException("仅已作废的会员卡可删除")
                 if card.deleted_at is None:
                     card.deleted_at = datetime.now(UTC)
                     card.deleted_by = operator_id
                     card.deleted_reason = reason
                 success_count += 1
-            except HTTPException as e:
+            except DanceSaasException as e:
                 failed_count += 1
-                failed_cards.append({"card_id": card_id, "error": e.detail})
+                failed_cards.append({"card_id": card_id, "error": e.msg})
 
         await db.flush()
         return {

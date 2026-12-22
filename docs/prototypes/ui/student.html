@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>学员端 · 全部页面设计稿（舞台纸感）</title>
+<link rel="stylesheet" href="./stage.css" />
+<style>
+  /* ================= 骨架 ================= */
+  .app.site{flex-direction:column}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px;display:flex;flex-direction:column;gap:13px;width:100%}
+
+  /* ================= 通栏 hero ================= */
+  .banner{
+    position:relative;overflow:hidden;border:1px solid var(--line-2);border-radius:22px;
+    padding:36px 38px;display:flex;align-items:center;justify-content:space-between;gap:30px;
+    flex-wrap:wrap;box-shadow:var(--sh-2);
+    background:
+      radial-gradient(540px 320px at 90% 2%,rgba(201,166,107,.18),transparent 62%),
+      radial-gradient(480px 300px at 2% 108%,rgba(124,185,134,.14),transparent 60%),
+      var(--card);
+  }
+  .banner::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-linear-gradient(90deg,rgba(27,25,23,.03) 0 1px,transparent 1px 34px);
+  }
+  .banner > *{position:relative;z-index:1}
+  .banner h2{
+    font-family:var(--serif);font-size:40px;line-height:1.16;letter-spacing:3px;font-weight:700;
+    margin:11px 0 13px;max-width:740px;
+  }
+  .banner h2 em{
+    font-style:normal;color:var(--red-deep);white-space:nowrap;
+    background:linear-gradient(transparent 64%,rgba(201,166,107,.17) 64%);
+    padding:0 2px;
+  }
+  .banner p{font-size:13px;color:var(--ink-3);line-height:1.8;max-width:500px}
+  .banner-side{display:flex;flex-direction:column;align-items:flex-end;gap:13px;flex:0 0 auto}
+  .stamp{
+    width:74px;height:74px;border-radius:13px;display:grid;place-items:center;
+    background:var(--red);color:#fff3ea;
+    font-family:var(--serif);font-size:36px;font-weight:700;letter-spacing:0;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),5px 5px 0 rgba(184,149,106,.18);
+    transform:rotate(-6deg);
+  }
+  .banner-side .bs{display:flex;align-items:baseline;gap:6px;color:var(--ink-3);font-size:12px}
+  .banner-side .bs b{font-family:var(--serif);font-size:22px;color:var(--ink)}
+
+  /* ================= 分类 chips ================= */
+  .catbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:2px}
+  .chip-cat{
+    height:31px;padding:0 14px;border-radius:20px;border:1px solid var(--line-2);background:var(--card);
+    color:var(--ink-3);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+    transition:.16s;box-shadow:var(--sh-1);
+  }
+  .chip-cat:hover{border-color:#cdbda2;color:var(--red-deep)}
+  .chip-cat.on{background:var(--ink);border-color:var(--ink);color:#f8f2e6;box-shadow:2px 2px 0 rgba(27,25,23,.2)}
+  .chip-cat em{font-style:normal;font-family:var(--mono);font-size:9.5px;opacity:.62}
+  .catbar .sp{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:.4px}
+
+  .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:6px 3px 0}
+  .sec-head b{font-family:var(--serif);font-size:19px;letter-spacing:1.6px;font-weight:700}
+  .sec-head span{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:.5px}
+
+  /* ================= 课程卡 ================= */
+  .courselist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+  .course{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;
+    box-shadow:var(--sh-2);display:flex;flex-direction:column;transition:.22s;cursor:pointer;
+  }
+  .course:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .course .fp{height:160px;position:relative;display:grid;place-items:center;overflow:hidden}
+  .course .fp::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(118deg,rgba(255,255,255,.07) 0 2px,transparent 2px 10px);
+  }
+  .course .fp b{
+    font-family:var(--serif);font-size:42px;letter-spacing:9px;color:rgba(255,252,246,.95);
+    text-shadow:0 4px 20px rgba(0,0,0,.26);transform:translateY(-1px);
+  }
+  .course .fp .lv,.course .fp .dur{
+    position:absolute;top:12px;font-family:var(--mono);font-size:9.5px;letter-spacing:1px;
+    background:rgba(255,253,249,.93);border-radius:6px;padding:3px 7px;color:var(--ink-2);z-index:1;
+  }
+  .course .fp .lv{left:12px}
+  .course .fp .dur{right:12px}
+  .course .bd{padding:14px 16px 0;display:flex;flex-direction:column;gap:6px}
+  .course .nm{font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:1.2px}
+  .course .tc{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;min-width:0}
+  .course .tcn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .course .next{
+    font-family:var(--mono);font-size:10.5px;color:var(--ink-2);background:var(--paper);
+    border:1px dashed var(--line-2);border-radius:8px;padding:7px 9px;margin-top:5px;
+    display:flex;justify-content:space-between;gap:8px;
+  }
+  .course .next span{white-space:nowrap}
+  .course .foot{
+    margin-top:auto;padding:12px 16px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  }
+  .course .go{font-size:12px;color:var(--red-deep);font-weight:600;display:inline-flex;align-items:center;gap:5px}
+  .course:hover .go{gap:9px}
+
+  .cv-red{background:var(--red)}
+  .cv-teal{background:var(--teal)}
+  .cv-gold{background:var(--gold)}
+  .cv-plum{background:var(--plum)}
+  .cv-ink{background:var(--ink-2)}
+  .cv-dusk{background:#a9683f}
+
+  /* ================= 课程详情 ================= */
+  .backbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px}
+  .back{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);cursor:pointer;transition:.16s}
+  .back:hover{color:var(--red-deep)}
+  .detail{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:15px;align-items:start}
+  .cover-lg{
+    height:220px;border-radius:18px;position:relative;overflow:hidden;display:grid;place-items:center;
+    border:1px solid var(--line-2);box-shadow:var(--sh-2);
+  }
+  .cover-lg::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(118deg,rgba(255,255,255,.07) 0 2px,transparent 2px 12px);
+  }
+  .cover-lg b{
+    font-family:var(--serif);font-size:70px;letter-spacing:16px;color:rgba(255,252,246,.95);
+    text-shadow:0 6px 28px rgba(0,0,0,.3);position:relative;z-index:1;
+  }
+  .cover-lg .st{
+    position:absolute;z-index:1;left:18px;top:18px;font-family:var(--mono);font-size:10px;
+    letter-spacing:1.6px;background:rgba(255,253,249,.92);border-radius:7px;padding:4px 9px;color:var(--ink-2);
+  }
+  .cover-lg .rk{
+    position:absolute;z-index:1;right:18px;bottom:18px;font-family:var(--mono);font-size:10px;
+    letter-spacing:1px;color:rgba(255,255,255,.88);
+  }
+  .info-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .info-grid > div{padding:14px 17px;border-right:1px dashed var(--line)}
+  .info-grid > div:last-child{border-right:none}
+  .info-grid .k{font-family:var(--mono);font-size:9.5px;letter-spacing:1.3px;color:var(--muted-2)}
+  .info-grid .v{font-family:var(--serif);font-size:14.5px;font-weight:700;margin-top:5px;letter-spacing:.6px}
+  .prose{font-size:12.5px;line-height:1.95;color:var(--ink-2)}
+  .prose p + p{margin-top:9px}
+  .prose b{color:var(--ink);font-weight:600}
+  .teacher{display:flex;gap:14px;align-items:flex-start;padding:16px 17px}
+  .teacher .ava{
+    width:54px;height:54px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+    font-family:var(--serif);font-size:22px;color:#fdf7ee;
+    background:var(--red);box-shadow:2px 2px 0 rgba(27,25,23,.13);
+  }
+  .teacher .tn{font-family:var(--serif);font-size:16px;font-weight:700;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+  .teacher .ts{font-family:var(--mono);font-size:10px;color:var(--muted-2);letter-spacing:.8px;margin-top:3px}
+  .teacher .td{font-size:11.5px;color:var(--ink-3);line-height:1.8;margin-top:7px}
+
+  .slot-row{
+    display:grid;grid-template-columns:116px minmax(0,1fr) 118px 96px;gap:12px;align-items:center;
+    padding:13px 17px;border-bottom:1px dashed var(--line);transition:.15s;
+  }
+  .slot-row:last-child{border-bottom:none}
+  .slot-row:hover{background:var(--card-2)}
+  .slot-row .d{font-family:var(--mono);font-size:11.5px;color:var(--ink);letter-spacing:-.2px}
+  .slot-row .d span{display:block;font-size:10px;color:var(--muted-2);margin-top:2px}
+  .slot-row .rm{font-size:12px;color:var(--ink-2)}
+  .slot-row .rm span{display:block;font-size:10px;color:var(--muted-2);font-family:var(--mono);margin-top:2px}
+
+  .bookbox{position:sticky;top:80px}
+  .price{font-family:var(--serif);font-size:34px;font-weight:700;color:var(--red-deep);line-height:1}
+  .cardpick{
+    display:flex;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;
+    background:var(--paper);cursor:pointer;transition:.16s;margin-bottom:7px;
+  }
+  .cardpick:last-child{margin-bottom:0}
+  .cardpick.on{border-color:var(--red-line);background:var(--red-soft);box-shadow:2px 2px 0 rgba(201,166,107,.1)}
+  .cardpick .rd{
+    width:13px;height:13px;border-radius:50%;border:1px solid var(--line-2);background:#fff;flex:0 0 auto;
+  }
+  .cardpick.on .rd{border-color:var(--red);background:var(--red);box-shadow:inset 0 0 0 3px #fff}
+  .cardpick .cn{font-size:12px;font-weight:600}
+  .cardpick .cs{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:2px}
+  .cardpick .ct{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ink-3)}
+
+  /* ================= 约课 ================= */
+  .weekbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:2px}
+  .weekbar .wl{display:flex;align-items:baseline;gap:10px}
+  .weekbar .wl b{font-family:var(--serif);font-size:18px;letter-spacing:1.2px}
+  .weekbar .wl span{font-family:var(--mono);font-size:10.5px;color:var(--muted-2)}
+  .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:9px}
+  .day{
+    border:1px solid var(--line);background:var(--card);border-radius:14px;padding:13px 8px 11px;
+    text-align:center;cursor:pointer;transition:.18s;box-shadow:var(--sh-1);
+  }
+  .day:hover{border-color:#cdbda2}
+  .day .w{font-family:var(--mono);font-size:9.5px;letter-spacing:1.8px;color:var(--muted-2)}
+  .day .d{font-family:var(--serif);font-size:25px;font-weight:700;line-height:1.05;margin:4px 0 3px}
+  .day .c{font-family:var(--mono);font-size:9.5px;color:var(--muted-2)}
+  .day.on{
+    background:var(--red);border-color:var(--red-deep);color:#fff8f2;
+    box-shadow:3px 3px 0 rgba(143,47,27,.26);
+  }
+  .day.on .w,.day.on .c{color:rgba(255,248,242,.8)}
+
+  .sched-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:15px;align-items:start}
+  .gh{
+    display:flex;align-items:center;gap:10px;padding:10px 17px 9px;
+    background:var(--paper-2);border-bottom:1px solid var(--line);border-top:1px solid var(--line);
+  }
+  .slot-group:first-child .gh{border-top:none}
+  .gh .gt{font-family:var(--serif);font-size:14px;font-weight:700;letter-spacing:2.4px}
+  .gh .gr{font-family:var(--mono);font-size:9.5px;color:var(--muted);letter-spacing:.6px}
+  .gh .gc{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--muted-2)}
+  .slot{
+    display:grid;grid-template-columns:94px minmax(0,1fr) 132px 92px;gap:13px;align-items:center;
+    padding:13px 17px;border-bottom:1px dashed var(--line);transition:.15s;
+  }
+  .slot:last-child{border-bottom:none}
+  .slot:hover{background:var(--card-2)}
+  .slot .tm{font-family:var(--mono);font-size:12px;letter-spacing:-.3px}
+  .slot .tm span{display:block;font-size:10px;color:var(--muted-2);margin-top:2px}
+  .slot .nm{font-size:13px;font-weight:600;letter-spacing:.3px}
+  .slot .mt{font-size:10.5px;color:var(--muted);margin-top:3px;display:flex;gap:6px;align-items:center}
+  .slot .cap{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .slot .cap b{color:var(--ink);font-weight:600}
+  .slot .cap .progress{margin-top:5px}
+  .slot.full{background:rgba(249,238,215,.32)}
+  .slot.full .nm{color:var(--ink-3)}
+
+  .week-stat{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .week-stat > div{padding:13px 14px;border-right:1px dashed var(--line)}
+  .week-stat > div:last-child{border-right:none}
+  .week-stat b{font-family:var(--serif);font-size:26px;line-height:1;color:var(--red-deep);font-variant-numeric:tabular-nums}
+  .week-stat b.g{color:var(--teal)}
+  .week-stat span{display:block;font-size:10.5px;color:var(--muted);margin-top:6px;letter-spacing:.6px}
+
+  /* ================= 我的预约（票根） ================= */
+  .booklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  .stub{
+    position:relative;display:grid;grid-template-columns:minmax(0,1fr) 128px;background:var(--card);
+    border:1px solid var(--line-2);border-radius:14px;box-shadow:var(--sh-2);overflow:hidden;transition:.2s;
+  }
+  .stub:hover{box-shadow:var(--sh-3)}
+  .stub::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:5px;z-index:2;
+    background:var(--red);
+  }
+  .stub.done::before{background:var(--teal)}
+  .stub.off::before{background:var(--paper-3)}
+  .stub .stub-body{display:flex;flex-direction:column;gap:7px;padding:14px 15px 13px 21px;min-width:0}
+  .stub .ttl{display:flex;align-items:center;gap:8px}
+  .stub .ttl b{font-family:var(--serif);font-size:16.5px;letter-spacing:1.1px}
+  .stub .when{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);display:flex;align-items:center;gap:7px}
+  .stub .when i{font-style:normal;color:var(--muted-2)}
+  .stub .meta{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .stub .acts{display:flex;align-items:center;gap:6px;margin-top:2px}
+  .stub .stub-side{
+    border-left:1px dashed var(--line-2);background:var(--card-2);position:relative;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:12px 8px;
+  }
+  .stub .stub-side::before,.stub .stub-side::after{
+    content:"";position:absolute;left:-7px;width:13px;height:13px;border-radius:50%;background:var(--paper);
+  }
+  .stub .stub-side::before{top:-7px}
+  .stub .stub-side::after{bottom:-7px}
+  .qr{
+    width:58px;height:58px;border-radius:5px;background-color:#fff;border:1px solid var(--line-2);
+    background-image:repeating-conic-gradient(var(--ink-2) 0 25%,#fff 0 50%);
+    background-size:11px 11px;box-shadow:1px 1px 0 rgba(27,25,23,.06);
+  }
+  .stub .stub-side .code{font-family:var(--mono);font-size:10.5px;letter-spacing:1.6px;color:var(--ink-2)}
+  .stub .stub-side .cl{font-family:var(--mono);font-size:9px;letter-spacing:1.4px;color:var(--muted-2)}
+  .stub.off .qr{opacity:.22;filter:grayscale(1)}
+  .stub.off .code{color:var(--muted-2);text-decoration:line-through}
+
+  /* ================= 我的课卡 ================= */
+  .tabs .tabn{
+    font-style:normal;font-family:var(--mono);font-size:9.5px;letter-spacing:.3px;
+    background:var(--paper-2);border:1px solid var(--line);border-radius:20px;
+    padding:0 5px;margin-left:5px;color:var(--ink-3);
+  }
+  .tabs span.on .tabn{background:var(--red-soft);border-color:var(--red-line);color:var(--red-deep)}
+  .tkgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+  .ticket .tk-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .ticket .tk-mid{display:flex;align-items:baseline;gap:7px;margin:13px 0 9px}
+  .ticket .tk-mid .u{font-size:10.5px;color:var(--muted);letter-spacing:.5px}
+  .ticket .tk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}
+  .ticket .tk-foot .vl{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:.3px}
+  .ticket .tk-badge{
+    position:absolute;right:14px;bottom:44px;font-family:var(--mono);font-size:9px;letter-spacing:1.6px;
+    color:var(--muted-2);opacity:.7;writing-mode:vertical-rl;
+  }
+  .ticket.teal::before{background:var(--teal)}
+  .ticket.teal::after{border-color:var(--teal-line)}
+  .ticket.teal .tnum{color:var(--teal)}
+  .ticket.plum::before{background:var(--plum)}
+  .ticket.plum::after{border-color:var(--plum-line)}
+  .ticket.plum .tnum{color:var(--plum-deep)}
+  .ticket.off{background:var(--card-2);border-style:dashed}
+  .ticket.off::before{background:var(--paper-3)}
+  .ticket.off .tnum{color:var(--muted-2)}
+  .ticket.off::after{border-color:var(--gray-line)}
+
+  /* ================= 个人中心 ================= */
+  .chipsline{display:flex;flex-wrap:wrap;gap:7px}
+
+  /* 说明卡 */
+  .guide{display:flex;gap:11px;align-items:flex-start;padding:14px 16px}
+  .guide .gm{
+    width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex:0 0 auto;
+    font-family:var(--serif);font-size:15px;background:var(--paper-2);border:1px solid var(--line);color:var(--ink-2);
+  }
+  .guide b{font-family:var(--serif);font-size:13.5px;letter-spacing:.9px}
+  .guide p{font-size:11px;color:var(--muted);line-height:1.75;margin-top:4px}
+
+  /* 推荐课卡 */
+  .plan{
+    padding:15px 16px 16px;display:flex;flex-direction:column;gap:6px;background:var(--card);
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh-1);transition:.2s;
+  }
+  .plan:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .plan .pn{font-family:var(--serif);font-size:15.5px;font-weight:700;letter-spacing:1.2px}
+  .plan .pp{
+    font-family:var(--serif);font-size:26px;font-weight:700;color:var(--red-deep);line-height:1.1;
+    display:flex;align-items:baseline;gap:5px;margin-top:2px;
+  }
+  .plan .pp span{font-family:var(--sans);font-size:10.5px;color:var(--muted);font-weight:500}
+  .plan .pd{font-size:11px;color:var(--muted);line-height:1.7}
+  .plan .btn{margin-top:8px;justify-content:center}
+  .profile{display:grid;grid-template-columns:300px minmax(0,1fr);gap:15px;align-items:start}
+  .medal{
+    position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:9px;
+    padding:26px 20px 20px;text-align:center;
+    background:
+      radial-gradient(320px 200px at 50% -20%,rgba(201,166,107,.14),transparent 65%),
+      var(--card);
+  }
+  .medal .big{
+    width:76px;height:76px;border-radius:50%;display:grid;place-items:center;
+    font-family:var(--serif);font-size:32px;color:#fdf7ee;
+    background:var(--red);box-shadow:0 0 0 4px var(--card),0 0 0 5px var(--red-line),3px 3px 0 rgba(27,25,23,.1);
+  }
+  .medal .pname{font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:1.6px;margin-top:4px}
+  .medal .pid{font-family:var(--mono);font-size:10px;color:var(--muted-2);letter-spacing:1.2px}
+  .medal .ptags{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:2px}
+  .medal .hr-dash{width:100%;margin:6px 0 2px}
+  .medal .mkv{width:100%;display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);padding:4px 0}
+  .medal .mkv b{color:var(--ink-2);font-family:var(--mono);font-size:11px;font-weight:500}
+
+  .setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 17px;border-bottom:1px dashed var(--line)}
+  .setrow:last-child{border-bottom:none}
+  .setrow .st{font-size:12.5px;font-weight:600;color:var(--ink-2)}
+  .setrow .ss{font-size:10.5px;color:var(--muted-2);margin-top:3px}
+  .form-item .input{height:42px;font-size:12.5px}
+
+  /* ================= 响应式 ================= */
+  @media (max-width:1024px){
+    .courselist,.tkgrid,.info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .detail,.sched-layout,.profile{grid-template-columns:1fr}
+    .booklist{grid-template-columns:1fr}
+    .bookbox{position:static}
+    .days{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+</style>
+</head>
+<body data-app="student">
+<div class="app site">
+  <header class="topnav" id="side"></header>
+  <div class="main">
+    <div class="content">
+      <div class="wrap">
+
+        <!-- ===================== 01 课程 ===================== -->
+        <section class="page on" id="page-courses">
+          <div class="banner">
+            <div class="banner-left">
+              <div class="eyebrow">2026 WINTER · 冬季新课</div>
+              <h2>精选课程，找到属于你的<em>舞蹈节奏</em></h2>
+              <p>六门新开课，从零基础到进阶班。小班 12–20 人，专业舞台地板与把杆，<br>首次试听不满意可全额回补课时。</p>
+            </div>
+          </div>
+
+          <div class="catbar">
+            <div class="chip-cat on">全部</div>
+            <div class="chip-cat">入门</div>
+            <div class="chip-cat">中级</div>
+            <div class="chip-cat">高级</div>
+          </div>
+
+          <div class="courselist">
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-red"><span class="lv">入门 · L1</span><span class="dur">90 MIN</span><b>芭蕾</b></div>
+              <div class="bd">
+                <div class="nm">基础芭蕾</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-ink"><span class="lv">进阶 · L3</span><span class="dur">75 MIN</span><b>爵士</b></div>
+              <div class="bd">
+                <div class="nm">爵士进阶</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-teal"><span class="lv">中级 · L2</span><span class="dur">90 MIN</span><b>现代</b></div>
+              <div class="bd">
+                <div class="nm">现代舞即兴</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-gold"><span class="lv">亲子 · 3–6 岁</span><span class="dur">45 MIN</span><b>亲子</b></div>
+              <div class="bd">
+                <div class="nm">亲子律动</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-plum"><span class="lv">儿童 · 4–7 岁</span><span class="dur">60 MIN</span><b>启蒙</b></div>
+              <div class="bd">
+                <div class="nm">儿童芭蕾启蒙</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+
+            <div class="course" data-nav="course-detail">
+              <div class="fp cv-dusk"><span class="lv">全阶 · 工作坊</span><span class="dur">120 MIN</span><b>舞台</b></div>
+              <div class="bd">
+                <div class="nm">舞台表现力工作坊</div>
+              </div>
+              <div class="foot">
+                <span class="go">查看详情 →</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 02 课程详情 ===================== -->
+        <section class="page" id="page-course-detail">
+          <div class="backbar">
+            <a class="back" data-nav="courses">← 返回课程列表</a>
+          </div>
+
+          <div class="detail">
+            <div class="stack">
+              <div class="cover-lg cv-red">
+                <b>芭蕾</b>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title">基础芭蕾</div>
+                </div>
+                <div class="info-grid">
+                  <div><div class="k">DIFFICULTY</div><div class="v">入门 · 零基础可</div></div>
+                  <div><div class="k">DURATION</div><div class="v">90 分钟</div></div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><div class="panel-title">课程介绍</div></div>
+                <div class="card-pad">
+                  <div class="prose">
+                    <p>从地面练习开始，把脚背、膝盖、髋关节一节一节"打开"，再进入把杆的 <b>plie / tendu / rond de jambe</b> 组合。课程不追求速成，而是先建立正确的肌肉记忆，让之后的每一次抬腿都干净。</p>
+                    <p>每节课 90 分钟，节奏为：热身 15 分钟 → 把杆 40 分钟 → 中间组合 25 分钟 → 拉伸与放松 10 分钟。第 6 周会有一次小型课堂呈现，欢迎同学旁听。</p>
+                    <p style="color:var(--muted);font-size:11.5px">建议穿着：紧身练功服或贴身运动衣 + 芭蕾软鞋；长发需盘起。教室内提供更衣柜与吹风机。</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 03 约课 ===================== -->
+        <section class="page" id="page-schedule">
+          <div class="hero">
+            <div class="hero-left">
+              <div class="eyebrow">SCHEDULE · 2026 年 12 月 第 4 周</div>
+              <h1>挑一节课，<em>来跳舞</em></h1>
+              <div class="hero-desc">按日期与时段筛选本周可约课程；名额为实时数据，满员课程可加入候补队列。</div>
+            </div>
+          </div>
+
+          <div class="weekbar">
+            <div class="wl"><b>12 月 21 日 — 12 月 27 日</b><span>WEEK 52 · 共 57 节</span></div>
+            <div class="row" style="gap:6px">
+              <button class="icon-btn">‹</button>
+              <button class="btn btn-sm">回到本周</button>
+              <button class="icon-btn">›</button>
+            </div>
+          </div>
+
+          <div class="days">
+            <div class="day on"><div class="w">MON</div><div class="d">21</div><div class="c">今天 · 8 节</div></div>
+            <div class="day"><div class="w">TUE</div><div class="d">22</div><div class="c">6 节</div></div>
+            <div class="day"><div class="w">WED</div><div class="d">23</div><div class="c">9 节</div></div>
+            <div class="day"><div class="w">THU</div><div class="d">24</div><div class="c">7 节</div></div>
+            <div class="day"><div class="w">FRI</div><div class="d">25</div><div class="c">10 节</div></div>
+            <div class="day"><div class="w">SAT</div><div class="d">26</div><div class="c">12 节</div></div>
+            <div class="day"><div class="w">SUN</div><div class="d">27</div><div class="c">5 节</div></div>
+          </div>
+
+          <div class="sched-layout">
+            <div class="panel">
+              <div class="panel-head">
+                <div class="panel-title">12 月 21 日 · 周一 <span class="no">8 节可约</span></div>
+                <span class="card-sub">余位为实时占用结果</span>
+              </div>
+
+              <div class="slot full">
+                <div class="tm">09:30<span>– 10:30</span></div>
+                <div class="nm">儿童芭蕾启蒙<div class="mt">顾青野 <i style="opacity:.4">/</i> C 教室 · 4–7 岁</div></div>
+                <div class="cap">12 / 12<span class="tag gold" style="margin-left:6px">已满</span></div>
+                <div class="center"><button class="btn btn-sm" disabled>不可预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">10:00<span>– 11:30</span></div>
+                <div class="nm">基础芭蕾<div class="mt">张书婉 <i style="opacity:.4">/</i> A 教室 · 入门</div></div>
+                <div class="cap">余 <b>6</b> / 20</div>
+                <div class="center"><button class="btn btn-primary btn-sm">立即预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">14:00<span>– 14:45</span></div>
+                <div class="nm">亲子律动<div class="mt">白露 <i style="opacity:.4">/</i> B 教室 · 3–6 岁 + 家长</div></div>
+                <div class="cap">余 <b>4</b> / 12</div>
+                <div class="center"><button class="btn btn-primary btn-sm">立即预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">15:30<span>– 17:00</span></div>
+                <div class="nm">现代舞即兴<div class="mt">苏晚晴 <i style="opacity:.4">/</i> 大教室 · 中级</div></div>
+                <div class="cap">余 <b>9</b> / 18</div>
+                <div class="center"><button class="btn btn-sm">立即预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">18:30<span>– 19:45</span></div>
+                <div class="nm">爵士进阶<div class="mt">周砚 <i style="opacity:.4">/</i> B 教室 · 进阶</div></div>
+                <div class="cap">余 <b>3</b> / 16</div>
+                <div class="center"><button class="btn btn-primary btn-sm">立即预约</button></div>
+              </div>
+              <div class="slot full">
+                <div class="tm">19:00<span>– 20:30</span></div>
+                <div class="nm">古典身韵<div class="mt">林嘉禾 <i style="opacity:.4">/</i> A 教室 · 全阶</div></div>
+                <div class="cap">20 / 20<span class="tag gold" style="margin-left:6px">已满</span></div>
+                <div class="center"><button class="btn btn-sm" disabled>不可预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">20:00<span>– 21:30</span></div>
+                <div class="nm">舞台表现力工作坊<div class="mt">林嘉禾 <i style="opacity:.4">/</i> 大教室 · 全阶</div></div>
+                <div class="cap">余 <b>8</b> / 14</div>
+                <div class="center"><button class="btn btn-sm">立即预约</button></div>
+              </div>
+              <div class="slot">
+                <div class="tm">20:30<span>– 21:30</span></div>
+                <div class="nm">形体软开<div class="mt">张书婉 <i style="opacity:.4">/</i> C 教室 · 入门</div></div>
+                <div class="cap">余 <b>5</b> / 10</div>
+                <div class="center"><button class="btn btn-sm">立即预约</button></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 04 我的预约 ===================== -->
+        <section class="page" id="page-my-bookings">
+          <div class="hero">
+            <div class="hero-left">
+              <div class="eyebrow">MY BOOKINGS · 共 5 条记录</div>
+              <h1>我的<em>预约</em></h1>
+              <div class="hero-desc">取消与回补由后端按规则执行，回补课时实时到账。</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="tabs">
+              <span class="on">待上课 <em class="tabn">2</em></span>
+              <span>已完成 <em class="tabn">2</em></span>
+              <span>已取消 <em class="tabn">1</em></span>
+            </div>
+            <div style="padding:14px 15px">
+              <div class="booklist">
+
+                <div class="stub">
+                  <div class="stub-body">
+                    <div class="ttl"><b>基础芭蕾</b><span class="tag gold">待上课</span></div>
+                    <div class="when">12-23 周三 <i>·</i> 19:00 – 20:30</div>
+                    <div class="meta">张书婉 <i style="opacity:.4">/</i> A 教室</div>
+                    <div class="acts">
+                      <button class="btn btn-sm btn-danger">取消预约</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stub">
+                  <div class="stub-body">
+                    <div class="ttl"><b>爵士进阶</b><span class="tag gold">待上课</span></div>
+                    <div class="when">12-24 周四 <i>·</i> 20:00 – 21:15</div>
+                    <div class="meta">周砚 <i style="opacity:.4">/</i> B 教室</div>
+                    <div class="acts">
+                      <button class="btn btn-sm btn-danger">取消预约</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stub done">
+                  <div class="stub-body">
+                    <div class="ttl"><b>现代舞即兴</b><span class="tag teal">已完成</span></div>
+                    <div class="when">12-14 周日 <i>·</i> 15:00 – 16:30</div>
+                    <div class="meta">苏晚晴 <i style="opacity:.4">/</i> 大教室</div>
+                  </div>
+                </div>
+
+                <div class="stub done">
+                  <div class="stub-body">
+                    <div class="ttl"><b>舞台表现力工作坊</b><span class="tag teal">已完成</span></div>
+                    <div class="when">12-12 周五 <i>·</i> 19:30 – 21:30</div>
+                    <div class="meta">林嘉禾 <i style="opacity:.4">/</i> 大教室</div>
+                  </div>
+                </div>
+
+                <div class="stub off">
+                  <div class="stub-body">
+                    <div class="ttl"><b>亲子律动</b><span class="tag red">已取消 · 课前改期</span></div>
+                    <div class="when">12-10 周三 <i>·</i> 10:00 – 10:45</div>
+                    <div class="meta">白露 <i style="opacity:.4">/</i> B 教室</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===================== 05 我的课卡 ===================== -->
+        <section class="page" id="page-membership">
+          <div class="hero">
+            <div class="hero-left">
+              <div class="eyebrow">MEMBERSHIP · 3 张卡在册</div>
+              <h1>我的<em>课卡</em></h1>
+              <div class="hero-desc">课卡余额与有效期实时同步；冻结、延期等操作需联系前台办理。</div>
+            </div>
+          </div>
+
+          <div class="tkgrid">
+            <div class="ticket">
+              <div class="tk-top">
+                <div>
+                  <div class="tt">10 次课卡</div>
+                  <div class="tno">CARD · DNC-2026-0418</div>
+                </div>
+                <span class="tag teal">使用中</span>
+              </div>
+              <div class="tk-mid"><div class="tnum">8</div><div class="u">/ 10 次剩余</div></div>
+              <div class="tk-foot">
+                <span class="vl">有效期至 2027-03-31</span>
+              </div>
+            </div>
+
+            <div class="ticket teal">
+              <div class="tk-top">
+                <div>
+                  <div class="tt">冬季月卡</div>
+                  <div class="tno">CARD · DNC-2026-1201</div>
+                </div>
+                <span class="tag teal">使用中</span>
+              </div>
+              <div class="tk-mid"><div class="tnum">12</div><div class="u">天剩余 · 不限次</div></div>
+              <div class="tk-foot">
+                <span class="vl">2026-12-01 → 2027-01-01</span>
+              </div>
+            </div>
+
+            <div class="ticket off">
+              <div class="tk-top">
+                <div>
+                  <div class="tt">秋季季卡</div>
+                  <div class="tno">CARD · DNC-2026-0901</div>
+                </div>
+                <span class="tag">已过期</span>
+              </div>
+              <div class="tk-mid"><div class="tnum">0</div><div class="u">次剩余 · 已失效</div></div>
+              <div class="tk-foot">
+                <span class="vl">2026-09-01 → 2026-12-01</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="tabs">
+              <span>课卡</span>
+              <span class="on">交易流水</span>
+            </div>
+            <table class="tbl">
+              <thead>
+                <tr><th>时间</th><th>类型</th><th>变动</th><th>课卡</th><th>备注</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="num">2026-12-20 14:22</td>
+                  <td><span class="tag plain ink">预约扣次</span></td>
+                  <td class="num" style="color:var(--red-deep);font-weight:600">−1</td>
+                  <td>10 次课卡</td>
+                  <td class="muted">基础芭蕾 · 12-23 19:00</td>
+                </tr>
+                <tr>
+                  <td class="num">2026-12-18 09:05</td>
+                  <td><span class="tag plain teal">取消回补</span></td>
+                  <td class="num" style="color:var(--teal);font-weight:600">+1</td>
+                  <td>10 次课卡</td>
+                  <td class="muted">爵士基础 · 12-18 20:00 课前取消</td>
+                </tr>
+                <tr>
+                  <td class="num">2026-12-14 16:40</td>
+                  <td><span class="tag plain ink">上课核销</span></td>
+                  <td class="num" style="color:var(--red-deep);font-weight:600">−1</td>
+                  <td>冬季月卡</td>
+                  <td class="muted">现代舞即兴 · 到课签到</td>
+                </tr>
+                <tr>
+                  <td class="num">2026-12-01 00:05</td>
+                  <td><span class="tag plain gold">开卡</span></td>
+                  <td class="num" style="color:var(--teal);font-weight:600">+12</td>
+                  <td>冬季月卡</td>
+                  <td class="muted">微信支付 ¥980 · 首月赠送 2 次</td>
+                </tr>
+                <tr>
+                  <td class="num">2026-11-30 10:12</td>
+                  <td><span class="tag plain gold">续费充值</span></td>
+                  <td class="num" style="color:var(--teal);font-weight:600">+10</td>
+                  <td>10 次课卡</td>
+                  <td class="muted">微信支付 ¥1,280 · 有效期顺延 90 天</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ===================== 06 个人中心 ===================== -->
+        <section class="page" id="page-profile">
+          <div class="profile">
+            <div class="stack">
+              <div class="card">
+                <div class="medal">
+                  <div class="big">林</div>
+                  <div class="pname">林小满</div>
+                  <div class="pid">138****6021</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack">
+              <div class="panel">
+                <div class="panel-head">
+                  <div class="panel-title">基本资料 <span class="no">PROFILE</span></div>
+                  <span class="card-sub">修改后即时生效</span>
+                </div>
+                <div class="card-pad">
+                  <div class="form-grid">
+                    <div class="form-item">
+                      <label>昵称</label>
+                      <input class="input" value="林小满" />
+                    </div>
+                    <div class="form-item">
+                      <label>手机号</label>
+                      <input class="input" value="138 0013 6021" />
+                    </div>
+                  </div>
+                  <div class="row between mt14">
+                    <span class="xs muted">手机号变更需短信二次验证</span>
+                    <div class="row" style="gap:8px">
+                      <button class="btn">取消</button>
+                      <button class="btn btn-primary">保存修改</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><div class="panel-title">账号安全 <span class="no">SECURITY</span></div></div>
+                <div class="setrow">
+                  <div><div class="st">登录密码</div><div class="ss">上次修改于 2026-06-08 · 建议每 90 天更换</div></div>
+                  <button class="btn btn-sm">修改密码</button>
+                </div>
+                <div class="setrow">
+                  <div><div class="st">退出登录</div><div class="ss">将清除本机登录状态，需重新验证手机号</div></div>
+                  <button class="btn btn-sm btn-danger">退出登录</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</div>
+<script src="./stage.js"></script>
+</body>
+</html>

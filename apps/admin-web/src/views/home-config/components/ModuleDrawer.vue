@@ -137,7 +137,7 @@
                     :before-upload="beforeVideoUpload"
                   >
                     <div v-if="item.video_url" class="video-uploaded">
-                      <el-icon :size="22" color="#409eff"><VideoPlay /></el-icon>
+                      <el-icon :size="22" color="var(--el-color-primary)"><VideoPlay /></el-icon>
                       <span class="video-filename">已上传</span>
                     </div>
                     <div v-else class="video-placeholder">
@@ -541,10 +541,10 @@ function handleSave() {
 }
 
 .banner-item {
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px;
-  background: #fafafa;
+  background: var(--paper-2);
 }
 
 .banner-item-header {
@@ -556,7 +556,7 @@ function handleSave() {
 
 .banner-index {
   font-weight: 600;
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .add-btn {
@@ -578,7 +578,7 @@ function handleSave() {
   transition: border-color 0.3s;
 
   &:hover {
-    border-color: #409eff;
+    border-color: var(--el-color-primary);
   }
 }
 
@@ -587,7 +587,7 @@ function handleSave() {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  color: #909399;
+  color: #8e8579;
   font-size: 12px;
 }
 
@@ -616,7 +616,7 @@ function handleSave() {
   height: 120px;
 
   &:hover {
-    border-color: #409eff;
+    border-color: var(--el-color-primary);
   }
 
   :deep(.el-upload) {
@@ -663,7 +663,7 @@ function handleSave() {
     flex-shrink: 0;
 
     &:hover {
-      border-color: #409eff;
+      border-color: var(--el-color-primary);
     }
 
     :deep(.el-upload) {
@@ -687,7 +687,7 @@ function handleSave() {
   }
 
   .video-uploaded {
-    color: #409eff;
+    color: var(--el-color-primary);
   }
 
   .video-filename {
@@ -702,7 +702,7 @@ function handleSave() {
   display: block;
   width: 100%;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 6px;
   line-height: 1.5;
 }

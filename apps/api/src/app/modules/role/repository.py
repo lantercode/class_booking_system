@@ -35,17 +35,17 @@ class RoleRepository(TenantAwareRepository[Role]):
         Returns:
             角色对象或 None
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
+        tenant_id = require_tenant_id()
 
-        query = select(Role).where(Role.code == code)
-
-        # 优先查找租户自定义角色，再查找系统角色
-        if tenant_id:
-            query = query.where(
-                or_(Role.tenant_id == tenant_id, Role.tenant_id.is_(None))
-            ).order_by(Role.tenant_id.is_not(None).desc())
+        # 优先查找租户自定义角色，再查找系统角色（系统角色 tenant_id IS NULL）
+        query = (
+            select(Role)
+            .where(Role.code == code)
+            .where(or_(Role.tenant_id == tenant_id, Role.tenant_id.is_(None)))
+            .order_by(Role.tenant_id.is_not(None).desc())
+        )
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -83,15 +83,13 @@ class RoleRepository(TenantAwareRepository[Role]):
             base_query = base_query.where(search_condition)
             count_query = count_query.where(search_condition)
 
-        # 添加租户过滤
-        from app.core.tenant_context import get_tenant_id
+        # 添加租户过滤：当前租户角色 + 系统角色（tenant_id IS NULL）
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            # 显示当前租户角色 + 系统角色（tenant_id IS NULL）
-            tenant_condition = or_(Role.tenant_id == tenant_id, Role.tenant_id.is_(None))
-            base_query = base_query.where(tenant_condition)
-            count_query = count_query.where(tenant_condition)
+        tenant_id = require_tenant_id()
+        tenant_condition = or_(Role.tenant_id == tenant_id, Role.tenant_id.is_(None))
+        base_query = base_query.where(tenant_condition)
+        count_query = count_query.where(tenant_condition)
 
         # 排序：系统角色在前，按创建时间排序
         base_query = base_query.order_by(Role.tenant_id.is_(None).desc(), Role.created_at.desc())
@@ -127,9 +125,9 @@ class RoleRepository(TenantAwareRepository[Role]):
         Returns:
             是否存在
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
+        tenant_id = require_tenant_id()
 
         query = (
             select(func.count())

@@ -41,14 +41,46 @@ class Settings(BaseSettings):
     API_PORT: int = 8000
 
     DATABASE_URL: str = "postgresql+asyncpg://dance:dance_dev_pass@localhost:5432/dance_saas"
+
+    # ============================================================
+    # E-7：数据库连接池与语句超时
+    # 仅作用于应用 engine（app.core.database）；alembic 使用自己的 engine，
+    # 不受这些配置影响（迁移可能长时间运行，不应被 30s 截断）。
+    # ============================================================
+    # 常驻连接数
+    DB_POOL_SIZE: int = 10
+    # 峰值可额外创建的连接数（超出且池满时按 DB_POOL_TIMEOUT 等待）
+    DB_MAX_OVERFLOW: int = 20
+    # 从连接池获取连接的等待超时（秒）
+    DB_POOL_TIMEOUT: int = 30
+    # 连接回收周期（秒），避免被 DB / 中间件的 idle 超时静默断连
+    DB_POOL_RECYCLE: int = 1800
+    # 单条 SQL 执行上限（毫秒），经 asyncpg server_settings.statement_timeout 下发；
+    # 0 表示不限制（不建议生产使用）
+    DB_STATEMENT_TIMEOUT_MS: int = 30000
+    # 禁用连接池（每条查询独立连接，用完即关）。
+    # 仅供"每个用例独立事件循环"的测试环境使用，避免池化连接跨 loop 复用；
+    # 生产保持 False。
+    DB_POOL_DISABLED: bool = False
+
     REDIS_URL: str = "redis://localhost:6379/0"
 
     # AI 对话限流（按登录用户，仅作用于 /api/v1/ai/chat）
     AI_CHAT_RATE_LIMIT: int = 20
     AI_CHAT_RATE_WINDOW: int = 60
 
+    # 认证类接口 IP 限流（S-3：登录/注册/微信登录，防撞库与批量注册）
+    # <= 0 表示关闭（测试环境通过 conftest 置 0，避免用例之间互相打满窗口）
+    AUTH_RATE_LIMIT: int = 10
+    AUTH_RATE_WINDOW: int = 60
+
     # Tool 执行审计开关（测试环境关闭，避免单测写库）
     AI_TOOL_AUDIT_ENABLED: bool = True
+
+    # E-6：管理端写操作（POST/PUT/PATCH/DELETE）通用审计开关。
+    # 复用 audit_logs 表与 notification.service.record_audit，不新增表/记录器；
+    # 关闭后中间件不做任何数据库写入（仅透传请求）。
+    AUDIT_WRITE_REQUESTS_ENABLED: bool = True
 
     # 语音识别（ASR）
     ASR_PROVIDER: Literal["mock", "bailian"] = "mock"
@@ -129,6 +161,11 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "change_me"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # AI 写操作确认令牌（action_token）专用密钥。
+    # 留空 = 回退 JWT_SECRET（仅兼容存量部署，会打 warning）；
+    # 生产建议单独配置，避免确认令牌与登录令牌共用同一密钥。
+    ACTION_TOKEN_SECRET: str = ""
 
     # Token Blacklist 配置
     REDIS_TOKEN_BLACKLIST_PREFIX: str = "blacklist:"
@@ -247,6 +284,25 @@ class Settings(BaseSettings):
             raise ValueError(
                 "OSS_PRESIGN_TTL_SECONDS 必须在 60 ~ 604800（7 天）之间，"
                 f"当前值 {self.OSS_PRESIGN_TTL_SECONDS}"
+            )
+
+        return self
+
+    @model_validator(mode="after")
+    def validate_jwt_secret(self) -> "Settings":
+        """生产环境必须使用足够长且非默认的 JWT 密钥。"""
+        if not self.is_production:
+            return self
+
+        secret = self.JWT_SECRET.strip()
+        weak_secrets = {
+            "change_me",
+            "change_me_to_strong_jwt_secret",
+            "please_change_me_in_production_use_openssl_rand",
+        }
+        if not secret or len(secret) < 32 or secret in weak_secrets:
+            raise ValueError(
+                "生产环境 JWT_SECRET 过弱：请配置至少 32 位的随机密钥，且不得使用已知默认值"
             )
 
         return self

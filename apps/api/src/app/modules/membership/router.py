@@ -8,10 +8,13 @@ Membership Card Router - 会员卡模块路由
 - 冻结记录查询
 """
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
+import logging
+
+from fastapi import APIRouter, Body, Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_session
+from app.core.exceptions import BusinessException, ValidationException
 from app.core.rbac import require_roles
 from app.core.response import success
 from app.deps.auth import get_current_user, get_redis_client
@@ -33,6 +36,8 @@ from app.modules.membership.schemas import (
 from app.modules.membership.service import membership_card_service
 
 router = APIRouter(prefix="/membership", tags=["会员卡管理"])
+
+logger = logging.getLogger(__name__)
 
 
 # ============================================================
@@ -190,9 +195,6 @@ async def issue_card(
     - 如果学员已有同产品的有效卡，返回 409 Conflict
     - 续卡场景请设置 allow_duplicate=true
     """
-    import logging
-
-    logger = logging.getLogger(__name__)
     logger.info(
         f"📥 收到发卡请求: student_id={data.student_id}, product_id={data.product_id}, allow_duplicate={data.allow_duplicate}"
     )
@@ -390,7 +392,7 @@ async def admin_unfreeze_card(
     elif action == "unfreeze_and_cancel":
         # 解冻并作废冲突卡
         if not conflict_card_ids:
-            raise HTTPException(status_code=400, detail="请指定要作废的冲突卡ID")
+            raise ValidationException("请指定要作废的冲突卡ID")
         cancel_reason = remark or "解冻冲突卡自动作废"
         result = await membership_card_service.unfreeze_and_cancel_conflicts(
             db, card_id, tenant_id, operator_id, conflict_card_ids, cancel_reason
@@ -405,7 +407,7 @@ async def admin_unfreeze_card(
     elif action == "unfreeze_and_freeze":
         # 解冻并冻结冲突卡
         if not conflict_card_ids:
-            raise HTTPException(status_code=400, detail="请指定要冻结的冲突卡ID")
+            raise ValidationException("请指定要冻结的冲突卡ID")
         freeze_reason = remark or "解冻冲突卡自动冻结"
         freeze_days = data.get("freeze_days", 365)
         result = await membership_card_service.unfreeze_and_freeze_conflicts(
@@ -419,7 +421,7 @@ async def admin_unfreeze_card(
         )
 
     else:
-        raise HTTPException(status_code=400, detail=f"不支持的操作类型：{action}")
+        raise ValidationException(f"不支持的操作类型：{action}")
 
 
 @router.post("/cards/{card_id}/unfreeze", response_model=dict, summary="解冻会员卡")
@@ -559,7 +561,13 @@ async def delete_cancelled_card(
         db, [card_id], tenant_id, operator_id
     )
     if result["failed_count"]:
-        raise HTTPException(status_code=400, detail=result["failed_cards"][0]["error"])
+        # 不把 service 的内部错误文本回传客户端（可能含表名/约束名等细节），只给通用原因
+        logger.error(
+            "删除已作废会员卡失败: card_id=%s detail=%s",
+            card_id,
+            result["failed_cards"][0].get("error"),
+        )
+        raise BusinessException("该会员卡当前状态不允许删除", code=400)
     await db.commit()
     return success(data={"card_id": card_id}, msg="会员卡已删除")
 

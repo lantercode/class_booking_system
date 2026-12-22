@@ -11,7 +11,12 @@
 
     <main class="detail-main" v-if="course">
       <div class="cover-section">
-        <img :src="course.cover" :alt="course.name" class="cover-image"/>
+        <img
+          :src="course.cover"
+          :alt="course.name"
+          class="cover-image"
+          :style="{ objectFit: course.cover === COVER_PLACEHOLDER ? 'contain' : 'cover' }"
+        />
         <div class="cover-overlay">
           <h1>{{ course.name }}</h1>
           <div class="cover-tags">
@@ -108,7 +113,7 @@ interface CourseView {
   tags: string[]
 }
 
-const COVER_PLACEHOLDER = 'https://picsum.photos/seed/dance/400/240'
+const COVER_PLACEHOLDER = '/ballet-course-default.webp'
 const LEVEL_MAP: Record<string, string> = {
   '入门': 'beginner',
   '初级': 'beginner',
@@ -168,13 +173,13 @@ function goToSchedule() {
 <style scoped lang="scss">
 .course-detail-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--paper);
 }
 
 .detail-header {
   padding: 12px 24px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 }
 
 .detail-main {
@@ -223,7 +228,7 @@ function goToSchedule() {
 }
 
 .info-section {
-  background: #fff;
+  background: var(--card);
   margin: 16px;
   border-radius: 12px;
   padding: 20px;
@@ -242,7 +247,7 @@ function goToSchedule() {
     color: #606266;
 
     .price {
-      color: #f56c6c;
+      color: var(--el-color-danger);
       font-weight: 600;
       font-size: 16px;
     }
@@ -250,7 +255,7 @@ function goToSchedule() {
 }
 
 .category-section {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 16px;
   border-radius: 12px;
   padding: 20px;
@@ -258,7 +263,7 @@ function goToSchedule() {
   h3 {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
     margin: 0 0 12px;
   }
 
@@ -269,7 +274,7 @@ function goToSchedule() {
 }
 
 .description-section {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 16px;
   border-radius: 12px;
   padding: 20px;
@@ -277,7 +282,7 @@ function goToSchedule() {
   h3 {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
     margin: 0 0 12px;
   }
 
@@ -295,8 +300,8 @@ function goToSchedule() {
   left: 0;
   right: 0;
   padding: 12px 24px;
-  background: #fff;
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 0 -3px 0 rgba(26,26,26,.06);
   display: flex;
   justify-content: center;
   z-index: 100;

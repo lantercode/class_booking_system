@@ -2,9 +2,14 @@
 
 > 审计日期：2026-12-15 ｜ 基线提交：`origin/main` ｜ 方式：只读代码审查
 
+> **勘误（2026-12-15 复核）**
+> 1. 原文称 `SKIP_TENANT_PATHS` 含 `/api/v1/courses` 通配 → **不成立**：该白名单硬编码在 `tenant_middleware.py:24-37`，不含 courses；`core/config.py` 无此配置项。真实残留风险是「租户过滤 fail-open」（tenant 为空时跳过注入），已在 02 维度一记录。
+> 2. 原文把「支付/订单未完成」列为 P0 → **降级为产品缺口**，不计入技术 P0/P1。
+> 3. 本份审计遗漏了 refresh token 类型混淆导致的跨租户读取（Claude 版 S-1）等 4 个 P0，问题清单请以 `docs/ai-workflow/project-audit/` 为准，本文仅作补充。
+
 ## 1. 一句话现状
 
-多租户舞蹈约课 SaaS，**核心约课域（预约/会员卡/排期）工程质量明显高于一般开发项目**：DB 约束、行锁、幂等、并发集成测试大多已到位（94 测试文件、37 集成测试、预约并发/幂等/回滚 20+ 用例）。AI Agent Runtime 有完整 Provider 抽象、SessionManager 记忆、FastMCP 四关校验。**但可观测性几乎空白（无 OTel / Prometheus / trace_id）、支付/订单模块未完成（已决定保持轻量）、安全中间件只有 CORS、Agent RAG Retriever 是 stub（已标记 deprecated）**。属于"内核稳、外围薄"的状态。
+多租户舞蹈约课 SaaS，**核心约课域（预约/会员卡/排期）工程质量明显高于一般开发项目**：DB 约束、行锁、幂等、并发集成测试大多已到位（94 测试文件、37 集成测试、预约并发/幂等/回滚 20+ 用例）。AI Agent Runtime 有完整 Provider 抽象、SessionManager 记忆、FastMCP 四关校验。**但可观测性几乎空白（无 OTel / Prometheus / trace_id）、安全中间件只有 CORS、Agent RAG Retriever 是 stub（已标记 deprecated）**；支付/订单属产品缺口，不计入技术风险。属于"内核稳、外围薄"的状态。
 
 ## 2. 仓库形态
 
@@ -146,7 +151,7 @@ CORS_ORIGINS: str = "http://localhost:5173,..." # main.py 硬编码了 localhost
 | # | 债务 | 状态 |
 |---|------|------|
 | 1 | `PERMISSION_CHECK_BYPASS` — 默认 False，已无问题 | ✅ 已关闭 |
-| 2 | `SKIP_TENANT_PATHS` 含 `/api/v1/courses` 通配 | ❌ 待治理 |
+| 2 | `SKIP_TENANT_PATHS` 含 `/api/v1/courses` 通配 | ✅ **勘误：不存在**。`tenant_middleware.py:24-37` 为硬编码白名单，不含 courses；`config.py` 无此配置项。真实残留风险转为「租户过滤 fail-open」（见 02 §维度一） |
 | ~~3~~ | ~~`get_current_user` 未集成黑名单检查~~ | ✅ 已核实：auth.py:59 已调 |
 | 4 | `ai/rag/retriever.py` 是 stub | ✅ 已标记 deprecated |
 
@@ -154,5 +159,5 @@ CORS_ORIGINS: str = "http://localhost:5173,..." # main.py 硬编码了 localhost
 
 | 决策 | 选项 | 理由 |
 |------|------|------|
-| P0-2 支付/订单 | **B 保持轻量** | 机构直收会员费，系统只做课时管理。payment 模块留 callback，order 模块纯模型 |
+| 支付/订单（**产品缺口，非技术 P0**） | **B 保持轻量** | 机构直收会员费，系统只做课时管理。payment 模块留 callback，order 模块纯模型。不计入技术 P0/P1 优先级 |
 | P1-3 RAG Retriever | **A 标记 deprecated** | 静态知识拼 system prompt 够用，当前不需要向量检索。等真正有 FAQ 海量场景再接入 |

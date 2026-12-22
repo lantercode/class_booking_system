@@ -76,7 +76,7 @@ async def websocket_endpoint(
     token: str = Query(..., description="access_token"),
 ) -> None:
     """小程序 WebSocket 订阅（JWT 走 query，握手期完成认证/吊销校验）。"""
-    payload = decode_token(token)
+    payload = decode_token(token, expected_type="access")
     if payload is None:
         await websocket.close(code=4401)
         return

@@ -15,6 +15,7 @@ export interface Schedule {
   booking_closes_at: string | null
   cancel_deadline: string | null
   status: number
+  display_status?: number
   notes: string | null
   preview_content: string | null
   preview_updated_at: string | null

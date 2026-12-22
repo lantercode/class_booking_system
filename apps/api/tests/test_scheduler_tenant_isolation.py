@@ -12,9 +12,16 @@ F1.5 定时任务租户隔离单元测试
     uv run pytest tests/test_scheduler_tenant_isolation.py -v
 """
 
+from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
+
+
+@asynccontextmanager
+async def _always_acquired(*args, **kwargs):
+    """C-3 任务级 advisory lock 的替身：单测直接放行（真实抢锁由 test_scheduler_advisory_lock 覆盖）。"""
+    yield True
 
 
 class FakeTenant:
@@ -22,6 +29,7 @@ class FakeTenant:
 
     def __init__(self, tenant_id: int):
         self.id = tenant_id
+        self.settings = {}
 
 
 def _make_mock_session(empty_result: bool = True) -> AsyncMock:
@@ -57,6 +65,8 @@ async def test_auto_finish_sets_tenant_id_for_each_tenant():
     ), patch("app.modules.schedule.scheduler.set_tenant_id") as mock_set, patch(
         "app.modules.schedule.scheduler.SessionLocal", return_value=mock_session
     ), patch(
+        "app.modules.schedule.scheduler.task_advisory_lock", _always_acquired
+    ), patch(
         "app.modules.schedule.scheduler.settings"
     ) as mock_settings:
         mock_settings.AUTO_FINISH_ENABLED = True
@@ -90,6 +100,8 @@ async def test_auto_finish_exception_isolation():
     ), patch("app.modules.schedule.scheduler.set_tenant_id") as mock_set, patch(
         "app.modules.schedule.scheduler.SessionLocal", session_local
     ), patch(
+        "app.modules.schedule.scheduler.task_advisory_lock", _always_acquired
+    ), patch(
         "app.modules.schedule.scheduler.settings"
     ) as mock_settings:
         mock_settings.AUTO_FINISH_ENABLED = True
@@ -111,6 +123,8 @@ async def test_auto_finish_no_active_tenants_skips():
         "app.modules.schedule.scheduler._get_active_tenants",
         new=AsyncMock(return_value=[]),
     ), patch("app.modules.schedule.scheduler.set_tenant_id") as mock_set, patch(
+        "app.modules.schedule.scheduler.task_advisory_lock", _always_acquired
+    ), patch(
         "app.modules.schedule.scheduler.settings"
     ) as mock_settings:
         mock_settings.AUTO_FINISH_ENABLED = True
@@ -132,6 +146,8 @@ async def test_auto_cancel_underbooked_sets_tenant_id():
         new=AsyncMock(return_value=tenants),
     ), patch("app.modules.schedule.scheduler.set_tenant_id") as mock_set, patch(
         "app.modules.schedule.scheduler.SessionLocal", return_value=mock_session
+    ), patch(
+        "app.modules.schedule.scheduler.task_advisory_lock", _always_acquired
     ), patch(
         "app.modules.schedule.scheduler.settings"
     ) as mock_settings:

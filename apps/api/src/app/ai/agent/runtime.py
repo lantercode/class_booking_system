@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import time
+import uuid
 
 from app.ai.agent.action_token import issue_action_token
 from app.ai.agent.intent import IntentRecognizer
@@ -23,6 +24,7 @@ from app.ai.harness.recorder import ToolExecutionRecorder
 from app.ai.llm.base import LLMError
 from app.ai.llm.factory import get_llm_provider, is_llm_enabled_for_tenant
 from app.ai.mcp_server import (
+    TOOL_SPECS,
     ToolContext,
     ToolOutcome,
     execute_tool,
@@ -38,7 +40,13 @@ WRITE_INTENT_REPLY = "预约/取消等操作请在小程序「排期」或「我
 ACTION_LABELS = {
     "create_booking": "预约课程",
     "cancel_booking": "取消预约",
+    "reschedule_booking": "改期预约",
+    "manage_my_card": "管理会员卡",
 }
+
+# 会话内确认（与确认卡片同一语义）：只有明确肯定才执行写操作
+CONFIRM_YES = {"是", "yes", "y", "确认", "确定"}
+CONFIRM_NO = {"否", "no", "n", "取消", "不取消了"}
 
 # 意图 → 可用 Tool 映射（用于 system prompt 能力声明与 trace 记录）
 INTENT_TOOL_MAP: dict[str, tuple[str, ...]] = {
@@ -49,6 +57,12 @@ INTENT_TOOL_MAP: dict[str, tuple[str, ...]] = {
     "get_my_cards": ("get_my_cards",),
     "create_booking": ("query_schedules", "create_booking"),
     "cancel_booking": ("cancel_booking",),
+    "reschedule_booking": ("reschedule_booking",),
+    "get_my_card_transactions": ("get_my_card_transactions",),
+    "recommend_card_for_schedule": ("recommend_card_for_schedule",),
+    "get_schedule_detail": ("get_schedule_detail",),
+    "get_booking_policy": ("get_booking_policy",),
+    "manage_my_card": ("manage_my_card",),
 }
 
 
@@ -70,6 +84,7 @@ class AgentRuntime:
         user_id: int = None,
         tenant_id: int = None,
         role_id: int | None = None,
+        recorder: ToolExecutionRecorder | None = None,
     ):
         self.intent = IntentRecognizer()
         self.session = SessionManager(redis_client, user_id=user_id)
@@ -80,9 +95,12 @@ class AgentRuntime:
         self.system_messages: list[dict[str, str]] = []
         # 写操作拟执行结果（仅当前请求有效，由 HTTP 层序列化进响应）
         self.pending_action: dict | None = None
+        # 结构化响应块（仅当前请求有效，由 HTTP 层序列化进响应）
+        self.blocks: list[dict] | None = None
+        self.suggestions: list[str] | None = None
         self.logger = logging.getLogger(__name__)
-        # Tool 执行审计：尽力而为，记录失败不影响业务
-        self._tool_recorder = ToolExecutionRecorder()
+        # Tool 执行审计 + 写操作审计：尽力而为，记录失败不影响业务（可注入以便测试）
+        self._tool_recorder = recorder or ToolExecutionRecorder()
         self._current_session_id = "default"
 
     # ============================================================
@@ -124,6 +142,10 @@ class AgentRuntime:
         """
         started_at = time.perf_counter()
         self._current_session_id = session_id
+        # 每个请求重置当前请求级别的响应附加字段，避免上一轮残留
+        self.pending_action = None
+        self.blocks = None
+        self.suggestions = None
         trace = self._new_trace(session_id, user_input)
         # 规则链路仍使用含明文身份的 system messages（仅用于日志元数据与既有链路）
         self.system_messages = self.build_system_messages()
@@ -131,10 +153,12 @@ class AgentRuntime:
 
         lock_key = self.session._lock_scope_key(session_id)
         lock_acquired = False
+        lock_token: str | None = None
 
         try:
             step_started = time.perf_counter()
-            lock_acquired = await self._acquire_lock(lock_key)
+            lock_token = await self._acquire_lock(lock_key)
+            lock_acquired = lock_token is not None
             trace["step_ms"]["lock"] = self._elapsed_ms(step_started)
 
             if not lock_acquired:
@@ -160,7 +184,9 @@ class AgentRuntime:
                         f"状态恢复: session={session_id}, action={state.get('action')}, "
                         f"input_length={len(user_input)}"
                     )
-                    return await self._handle_pending_state(
+                    # A-7：确认态续接回合同样必须写入历史（此前只有主流程写），
+                    # 否则多轮里用户回复与助手回复缺失，LLM 上下文与「历史」接口都不完整。
+                    return await self._chat_with_pending_state(
                         user_input, session_id, state, trace=trace
                     )
 
@@ -197,7 +223,7 @@ class AgentRuntime:
             trace["latency_ms"] = self._elapsed_ms(started_at)
             self._emit_trace(trace)
             if lock_acquired:
-                await self._release_lock(lock_key)
+                await self._release_lock(lock_key, lock_token)
 
     # ============================================================
     # LLM 分支（Phase 1：单轮 / 双轮只读 Function Calling）
@@ -229,6 +255,8 @@ class AgentRuntime:
                 history=history,
                 history_limit=getattr(settings, "AI_LLM_HISTORY_LIMIT", 6),
                 history_max_chars=getattr(settings, "AI_LLM_HISTORY_MAX_CHARS", 2000),
+                # 提示词口径必须与实际下发的工具集一致（A-6）
+                write_tools_enabled=allow_write,
             )
 
             loop = AgentLoop(
@@ -318,7 +346,7 @@ class AgentRuntime:
         if (
             settings.AI_LLM_READONLY_ONLY
             and is_llm_enabled_for_tenant(self.tenant_id)
-            and intent_name in {"create_booking", "cancel_booking"}
+            and intent_name in {"create_booking", "cancel_booking", "reschedule_booking", "manage_my_card"}
         ):
             self.logger.info(
                 f"只读闸门拦截写意图: session={session_id}, intent={intent_name}"
@@ -392,15 +420,19 @@ class AgentRuntime:
             trace["status"] = status
             trace["error"] = type(exc).__name__
 
-    def _build_pending_action(self, proposed: dict) -> dict | None:
-        """把模型产出的「拟执行」包装成前端确认卡片数据（含防篡改令牌）。"""
+    def _build_pending_action(self, proposed: dict, display: dict | None = None) -> dict | None:
+        """把模型产出的「拟执行」包装成前端确认卡片数据（含防篡改令牌）。
+
+        ``display`` 是纯展示字段（课程名/时间/卡名等），只用于前端确认卡片渲染，
+        不进入令牌签名（令牌只签 action + payload + 身份）。
+        """
         if not self.user_id or not self.tenant_id:
             return None
         action = proposed.get("action")
         payload = proposed.get("payload")
         if not isinstance(action, str) or not isinstance(payload, dict):
             return None
-        return {
+        pending = {
             "token": issue_action_token(
                 action=action,
                 payload=payload,
@@ -411,6 +443,138 @@ class AgentRuntime:
             "label": ACTION_LABELS.get(action, "确认操作"),
             "payload": payload,
         }
+        if display:
+            pending["display"] = display
+        return pending
+
+    async def _build_display(self, action: str, payload: dict) -> dict | None:
+        """为确认卡片构造纯展示字段（不进令牌签名）。
+
+        通过 Service 查询展示数据；任何异常都回退到基于 ID 的文案，不阻塞确认流程。
+        遵守分层：只调 Service，不直连 Repository / DB。
+        """
+        # 延迟导入，避免模块级循环依赖
+        from app.core.database import SessionLocal
+        from app.modules.booking.service import BookingService
+        from app.modules.membership.service import MembershipCardService
+        from app.modules.schedule.service import ScheduleService
+
+        async def _schedule_display(sid: int) -> dict:
+            async with SessionLocal() as db:
+                s = await ScheduleService().get_schedule_by_id(db, int(sid))
+                start = s.start_at.strftime("%Y-%m-%d %H:%M") if s.start_at else "待定"
+                end = s.end_at.strftime("%H:%M") if s.end_at else "待定"
+                return {
+                    "course_name": s.course_name or "课程",
+                    "time": f"{start} - {end}",
+                    "teacher_name": s.teacher_name or "待定",
+                    "classroom_name": s.classroom_name or "待定",
+                }
+
+        async def _booking_display(bid: int) -> dict:
+            async with SessionLocal() as db:
+                b = await BookingService().get_booking_by_id(
+                    db, int(bid), current_user={"user_id": self.user_id, "tenant_id": self.tenant_id}
+                )
+                start = b.start_at.strftime("%Y-%m-%d %H:%M") if b.start_at else "待定"
+                return {"course_name": b.course_name or "课程", "time": start}
+
+        try:
+            if action == "create_booking":
+                sid = payload.get("schedule_id")
+                if sid is None:
+                    return None
+                info = await _schedule_display(int(sid))
+                return {
+                    "summary": f"{info['course_name']} · {info['time']} · {info['teacher_name']} · {info['classroom_name']}",
+                    "fields": info,
+                }
+            if action == "cancel_booking":
+                bid = payload.get("booking_id")
+                if bid is None:
+                    return None
+                info = await _booking_display(int(bid))
+                return {
+                    "summary": f"{info['course_name']} · {info['time']}",
+                    "fields": info,
+                }
+            if action == "reschedule_booking":
+                bid = payload.get("booking_id")
+                nsid = payload.get("new_schedule_id")
+                if bid is None or nsid is None:
+                    return None
+                old = await _booking_display(int(bid))
+                new = await _schedule_display(int(nsid))
+                return {
+                    "summary": f"{old['course_name']}：{old['time']} → {new['time']}",
+                    "fields": {"old": old, "new": new},
+                }
+            if action == "manage_my_card":
+                cid = payload.get("card_id")
+                op = payload.get("op")
+                if cid is None:
+                    return None
+                op_label = "激活" if op == "activate" else ("解冻" if op == "unfreeze" else op)
+                async with SessionLocal() as db:
+                    card = await MembershipCardService().get_card_for_requester(
+                        db, int(cid), int(self.tenant_id), int(self.user_id)
+                    )
+                    name = getattr(card, "product_name", None) or "会员卡"
+                return {
+                    "summary": f"{op_label}：{name}",
+                    "fields": {"card_name": name, "operation": op_label},
+                }
+        except Exception:  # noqa: BLE001 - 展示数据查询失败不阻塞确认流程
+            self.logger.warning("构造确认卡片展示数据失败: action=%s", action, exc_info=True)
+            # 回退：基于 ID 的纯文本展示
+            if action == "create_booking":
+                return {"summary": f"排期 #{payload.get('schedule_id')}"}
+            if action == "cancel_booking":
+                return {"summary": f"预约 #{payload.get('booking_id')}"}
+            if action == "reschedule_booking":
+                return {"summary": f"预约 #{payload.get('booking_id')} → 排期 #{payload.get('new_schedule_id')}"}
+            if action == "manage_my_card":
+                op_label = "激活" if payload.get("op") == "activate" else "解冻"
+                return {"summary": f"{op_label}：卡 #{payload.get('card_id')}"}
+        return None
+
+    async def _propose_booking_confirm(
+        self, session_id: str, schedule_id: int, summary: str = ""
+    ) -> str:
+        """写操作第一阶段（规则链）：只生成确认态 + 确认令牌，绝不写库。
+
+        与取消预约保持一致的两阶段语义：用户明确回复「是 / 确认」（或点击确认
+        卡片走 ``/ai/actions/confirm``）后，才进入 Service 执行。
+        """
+        try:
+            schedule_id = int(schedule_id)
+        except (TypeError, ValueError):
+            return "排期编号无效，请重新选择"
+
+        payload = {"schedule_id": schedule_id}
+        display = await self._build_display("create_booking", payload)
+        self.pending_action = self._build_pending_action(
+            {"action": "create_booking", "payload": payload}, display=display
+        )
+
+        await self.session.set_state(
+            session_id,
+            {
+                "action": "confirming_write",
+                "action_name": "create_booking",
+                "payload": payload,
+                "summary": summary,
+            },
+        )
+
+        target = f"：{summary}" if summary else f"（排期 #{schedule_id}）"
+        return (
+            f"即将为您预约课程{target}\n\n"
+            f"请回复：\n"
+            f'• "是" 或 "确认" → 执行预约\n'
+            f'• "否" 或 "取消" → 放弃本次预约\n\n'
+            f"（也可点击确认卡片完成确认）"
+        )
 
     def _tool_context(self) -> ToolContext | None:
         """把已认证的用户 / 租户上下文转成 Tool 可信上下文。
@@ -473,18 +637,48 @@ class AgentRuntime:
         finally:
             latency_ms = self._elapsed_ms(started_at)
             if ctx is not None:
+                status = self._tool_status(outcome)
                 await self._tool_recorder.finish(
                     tenant_id=ctx.tenant_id,
                     execution_id=execution_id,
-                    status=self._tool_status(outcome),
-                    result_text=outcome.text if outcome else None,
+                    status=status,
+                    # PII 最小化：优先落摘要（storage_text），记录器再做手机号脱敏
+                    result_text=outcome.storage_text if outcome else None,
                     result_data=outcome.data if outcome else None,
                     error_type=outcome.error_type if outcome else "UnhandledException",
                     latency_ms=latency_ms,
                 )
+                await self._audit_write_tool(ctx, tool_name, arguments, outcome, status)
             if trace is not None:
                 trace["tools"].append(tool_name)
                 trace["step_ms"][step] = latency_ms
+
+    async def _audit_write_tool(
+        self,
+        ctx: ToolContext,
+        tool_name: str,
+        arguments: dict,
+        outcome: ToolOutcome | None,
+        status: str,
+    ) -> None:
+        """规则链直调写操作也必须落执行审计（audit_logs，复用现有记录器）。
+
+        LLM 链的写操作一律经 ``/ai/actions/confirm`` 执行并在那里写审计；
+        规则链（生产默认路径）此前完全没有审计，这里补齐同一张表、同一口径。
+        """
+        spec = TOOL_SPECS.get(tool_name)
+        if spec is None or not spec.is_write:
+            return
+        await self._tool_recorder.record_write_audit(
+            tenant_id=ctx.tenant_id,
+            user_id=ctx.user_id,
+            tool_name=tool_name,
+            arguments=arguments,
+            status=status,
+            result_text=outcome.storage_text if outcome else None,
+            error_type=outcome.error_type if outcome else "UnhandledException",
+            confirmation_source="session_confirm",
+        )
 
     @staticmethod
     def _tool_status(outcome: ToolOutcome | None) -> str:
@@ -507,6 +701,133 @@ class AgentRuntime:
             trace["status"] = outcome.kind
             trace["error"] = outcome.error_type
         return outcome.text
+
+    # ============================================================
+    # 结构化 blocks 构造（从 Tool outcome.data，不二次查库）
+    # ============================================================
+
+    def _set_blocks(self, blocks: list[dict]) -> None:
+        """设置当前请求的结构化响应块。"""
+        self.blocks = blocks
+
+    @staticmethod
+    def _build_schedule_list_block(schedules: list[dict]) -> dict:
+        items = []
+        for s in schedules:
+            items.append(
+                {
+                    "schedule_id": int(s.get("id")),
+                    "course_name": str(s.get("course_name") or "课程"),
+                    "start_at": str(s.get("date", "")),
+                    "end_at": str(s.get("time", "")),
+                    "teacher_name": str(s.get("teacher") or "待定"),
+                    "remaining": int(s.get("remaining", 0)),
+                    "capacity": int(s.get("capacity", 0)),
+                }
+            )
+        return {"type": "schedule_list", "items": items}
+
+    @staticmethod
+    def _build_schedule_detail_block(data: dict) -> dict:
+        return {
+            "type": "schedule_list",
+            "items": [
+                {
+                    "schedule_id": int(data.get("schedule_id")),
+                    "course_name": str(data.get("course_name") or "课程"),
+                    "start_at": str(data.get("start_at") or ""),
+                    "end_at": str(data.get("end_at") or ""),
+                    "teacher_name": str(data.get("teacher_name") or "待定"),
+                    "remaining": int(data.get("remaining", 0)),
+                    "capacity": int(data.get("capacity", 0)),
+                }
+            ],
+        }
+
+    @staticmethod
+    def _build_booking_list_block(items: list[dict]) -> dict:
+        return {
+            "type": "booking_list",
+            "items": [
+                {
+                    "booking_id": int(b.get("booking_id")),
+                    "course_name": str(b.get("course_name") or "课程"),
+                    "start_at": str(b.get("start_at") or ""),
+                    "status": str(b.get("status") or ""),
+                }
+                for b in items
+            ],
+        }
+
+    @staticmethod
+    def _build_course_list_block(items: list[dict]) -> dict:
+        block_items = []
+        for c in items:
+            name = str(c.get("name") or "课程")
+            category = str(c.get("category") or "未分类")
+            level = str(c.get("level") or "未知难度")
+            duration = int(c.get("duration_minutes", 0) or 0)
+            price = float(c.get("price", 0) or 0)
+            subtitle_parts = [f"{category}·{level}"]
+            if duration:
+                subtitle_parts.append(f"{duration}分钟")
+            subtitle_parts.append(f"¥{price}")
+            block_items.append(
+                {
+                    "course_id": int(c.get("course_id")),
+                    "title": name,
+                    "subtitle": "  ".join(subtitle_parts),
+                    "name": name,
+                    "category": category,
+                    "level": level,
+                    "duration_minutes": duration,
+                    "price": price,
+                }
+            )
+        return {"type": "course_list", "items": block_items}
+
+    @staticmethod
+    def _build_card_list_block(items: list[dict]) -> dict:
+        return {
+            "type": "card_list",
+            "items": [
+                {
+                    "card_id": int(c.get("card_id")),
+                    "card_name": str(c.get("card_name") or "会员卡"),
+                    "remaining_credits": c.get("remaining_credits"),
+                    "expire_at": c.get("expire_at"),
+                    "available_reason": "有效",
+                }
+                for c in items
+            ],
+        }
+
+    @staticmethod
+    def _build_card_recommendation_block(data: dict) -> dict:
+        return {
+            "type": "card_recommendation",
+            "card_id": int(data.get("card_id")),
+            "card_name": str(data.get("card_name") or "会员卡"),
+            "remaining_credits": data.get("remaining_credits"),
+            "expire_at": data.get("expire_at"),
+            "available_reason": str(data.get("available_reason") or ""),
+        }
+
+    @staticmethod
+    def _build_transaction_list_block(items: list[dict]) -> dict:
+        return {
+            "type": "transaction_list",
+            "items": [
+                {
+                    "time": str(t.get("time") or ""),
+                    "operation_type": str(t.get("operation_type") or ""),
+                    "change_amount": t.get("change_amount"),
+                    "balance_after": t.get("balance_after"),
+                    "card_name": str(t.get("card_name") or ""),
+                }
+                for t in items
+            ],
+        }
 
     async def _execute_intent(
         self,
@@ -533,6 +854,8 @@ class AgentRuntime:
                     "query_courses",
                     {"keyword": params.get("keyword", "")},
                 )
+                if outcome.ok and outcome.data and outcome.data.get("items"):
+                    self._set_blocks([self._build_course_list_block(outcome.data["items"])])
                 return self._handle_outcome(trace, outcome, self._format_courses)
 
             elif intent_name == "query_schedules":
@@ -542,6 +865,8 @@ class AgentRuntime:
                     "query_schedules",
                     {"date": params.get("date"), "keyword": params.get("keyword", "")},
                 )
+                if outcome.ok and outcome.data and outcome.data.get("schedules"):
+                    self._set_blocks([self._build_schedule_list_block(outcome.data["schedules"])])
                 return self._handle_outcome(trace, outcome, self._format_schedules)
 
             elif intent_name == "get_my_bookings":
@@ -551,6 +876,8 @@ class AgentRuntime:
                     "get_my_bookings",
                     {"status": params.get("status")},
                 )
+                if outcome.ok and outcome.data and outcome.data.get("items"):
+                    self._set_blocks([self._build_booking_list_block(outcome.data["items"])])
                 return self._handle_outcome(trace, outcome, self._format_bookings)
 
             elif intent_name == "get_my_balance":
@@ -569,6 +896,8 @@ class AgentRuntime:
                     "get_my_cards",
                     {},
                 )
+                if outcome.ok and outcome.data and outcome.data.get("items"):
+                    self._set_blocks([self._build_card_list_block(outcome.data["items"])])
                 return self._handle_outcome(trace, outcome)
 
             elif intent_name == "card_rule":
@@ -612,14 +941,10 @@ class AgentRuntime:
 
                     return self._format_schedule_options(schedules)
 
-                outcome = await self._call_tool(
-                    trace,
-                    "tool_create_booking",
-                    "create_booking",
-                    {"schedule_id": params["schedule_id"]},
+                # 写操作第一阶段：只生成确认态 + 确认令牌，不写库
+                return await self._propose_booking_confirm(
+                    session_id, params["schedule_id"]
                 )
-                await self.session.clear_state(session_id)
-                return self._handle_outcome(trace, outcome, self._format_booking_result)
 
             elif intent_name == "cancel_booking":
                 if not self.user_id:
@@ -634,6 +959,13 @@ class AgentRuntime:
                 }
 
                 await self.session.set_state(session_id, state_data)
+                # 同步产出确认卡片令牌，前端也可走 /ai/actions/confirm 完成确认
+                cancel_payload = {"booking_id": params["booking_id"]}
+                cancel_display = await self._build_display("cancel_booking", cancel_payload)
+                self.pending_action = self._build_pending_action(
+                    {"action": "cancel_booking", "payload": cancel_payload},
+                    display=cancel_display,
+                )
 
                 self.logger.info(
                     f"存入取消确认状态: session={session_id}, booking_id={params['booking_id']}"
@@ -649,6 +981,122 @@ class AgentRuntime:
                     f'• "否" 或 "取消" → 保留预约'
                 )
 
+            elif intent_name == "get_schedule_detail":
+                if "schedule_id" not in params:
+                    return "请告诉我您想查看哪个排期的详情（例如：排期 501 详情）"
+                outcome = await self._call_tool(
+                    trace,
+                    "tool_get_schedule_detail",
+                    "get_schedule_detail",
+                    {"schedule_id": params["schedule_id"]},
+                )
+                if outcome.ok and outcome.data:
+                    self._set_blocks([self._build_schedule_detail_block(outcome.data)])
+                return self._handle_outcome(trace, outcome)
+
+            elif intent_name == "get_booking_policy":
+                outcome = await self._call_tool(
+                    trace, "tool_get_booking_policy", "get_booking_policy", {}
+                )
+                return self._handle_outcome(trace, outcome)
+
+            elif intent_name == "get_my_card_transactions":
+                outcome = await self._call_tool(
+                    trace,
+                    "tool_get_my_card_transactions",
+                    "get_my_card_transactions",
+                    {"card_id": params.get("card_id")},
+                )
+                if outcome.ok and outcome.data and outcome.data.get("items"):
+                    self._set_blocks([self._build_transaction_list_block(outcome.data["items"])])
+                return self._handle_outcome(trace, outcome)
+
+            elif intent_name == "recommend_card_for_schedule":
+                if "schedule_id" not in params:
+                    return "请告诉我要为哪个排期推荐卡（例如：排期 501 用什么卡）"
+                outcome = await self._call_tool(
+                    trace,
+                    "tool_recommend_card_for_schedule",
+                    "recommend_card_for_schedule",
+                    {"schedule_id": params["schedule_id"]},
+                )
+                if outcome.ok and outcome.data and outcome.data.get("card_id"):
+                    self._set_blocks([self._build_card_recommendation_block(outcome.data)])
+                return self._handle_outcome(trace, outcome)
+
+            elif intent_name == "reschedule_booking":
+                if not self.user_id:
+                    return "请先登录后再改期预约"
+                booking_id = params.get("booking_id")
+                new_schedule_id = params.get("new_schedule_id")
+                if booking_id is None:
+                    return "请告诉我您想改期哪个预约（例如：改期 1001 到 2002）"
+                if new_schedule_id is None:
+                    await self.session.set_state(
+                        session_id,
+                        {
+                            "action": "collecting_reschedule",
+                            "booking_id": booking_id,
+                        },
+                    )
+                    return f"请回复目标排期 ID（将把预约 #{booking_id} 改到该排期）"
+                payload = {
+                    "booking_id": int(booking_id),
+                    "new_schedule_id": int(new_schedule_id),
+                }
+                display = await self._build_display("reschedule_booking", payload)
+                self.pending_action = self._build_pending_action(
+                    {"action": "reschedule_booking", "payload": payload}, display=display
+                )
+                await self.session.set_state(
+                    session_id,
+                    {
+                        "action": "confirming_write",
+                        "action_name": "reschedule_booking",
+                        "payload": payload,
+                    },
+                )
+                return (
+                    f"即将把预约 #{booking_id} 改期到排期 #{new_schedule_id}\n\n"
+                    f'请回复 "是" 确认改期，或 "否" 取消本次操作。'
+                )
+
+            elif intent_name == "manage_my_card":
+                if not self.user_id:
+                    return "请先登录后再管理会员卡"
+                op = params.get("op")
+                card_id = params.get("card_id")
+                if op not in ("activate", "unfreeze"):
+                    return "请说明操作类型：激活卡 或 解冻卡（例如：激活卡 123）"
+                if card_id is None:
+                    await self.session.set_state(
+                        session_id,
+                        {
+                            "action": "collecting_manage_card",
+                            "op": op,
+                        },
+                    )
+                    op_label = "激活" if op == "activate" else "解冻"
+                    return f"请回复要{op_label}的会员卡 ID"
+                payload = {"card_id": int(card_id), "op": op}
+                display = await self._build_display("manage_my_card", payload)
+                self.pending_action = self._build_pending_action(
+                    {"action": "manage_my_card", "payload": payload}, display=display
+                )
+                await self.session.set_state(
+                    session_id,
+                    {
+                        "action": "confirming_write",
+                        "action_name": "manage_my_card",
+                        "payload": payload,
+                    },
+                )
+                op_label = "激活" if op == "activate" else "解冻"
+                return (
+                    f"即将{op_label}会员卡 #{card_id}\n\n"
+                    f'请回复 "是" 确认，或 "否" 取消本次操作。'
+                )
+
             else:
                 return self._handle_unknown(intent_name)
 
@@ -658,6 +1106,21 @@ class AgentRuntime:
         except Exception as exc:
             self._mark_error(trace, "system_error", exc)
             return self._handle_business_error(exc)
+
+    async def _chat_with_pending_state(
+        self, user_input: str, session_id: str, state: dict, trace: dict | None = None
+    ) -> str:
+        """确认态续接回合：补写用户 / 助手消息后再交给状态机处理（A-7）。"""
+        cleaned = user_input.strip()
+        if not cleaned:
+            return "您好，请问有什么可以帮您？"
+
+        await self.session.add_message(session_id, "user", cleaned)
+        response = await self._handle_pending_state(
+            cleaned, session_id, state, trace=trace
+        )
+        await self.session.add_message(session_id, "assistant", response)
+        return response
 
     async def _handle_pending_state(
         self, user_input: str, session_id: str, state: dict, trace: dict | None = None
@@ -671,7 +1134,11 @@ class AgentRuntime:
                  → 返回选项 [1] 14:00 王老师 / [2] 16:00 李老师
 
           第2轮：用户回复"1"
-                 → 进入本方法 → 解析选择 → 调用 create_booking → 清除状态 → 返回结果
+                 → 解析选择 → 存确认态 {action: "confirming_write", payload: {...}}
+                 → 返回确认提示 + 确认令牌，不写库
+
+          第3轮：用户回复"是"
+                 → 执行 create_booking（Service）→ 清状态 → 返回结果
         """
         self.logger.info(
             f"处理中间状态: session={session_id}, action={state.get('action')}, "
@@ -697,60 +1164,144 @@ class AgentRuntime:
                 f"schedule_id={selected_schedule['id']}"
             )
 
-            try:
-                outcome = await self._call_tool(
-                    trace,
-                    "tool_create_booking_from_selection",
-                    "create_booking",
-                    {"schedule_id": selected_schedule["id"]},
-                )
+            # 关键修复（A-2）：选择排期不再直接写库，先进入显式确认态
+            summary = (
+                f"{selected_schedule.get('date', '')} {selected_schedule.get('time', '')} "
+                f"{selected_schedule.get('course_name') or '课程'} "
+                f"{selected_schedule.get('teacher', '')}"
+            ).strip()
+            return await self._propose_booking_confirm(
+                session_id, selected_schedule["id"], summary
+            )
 
-                if not outcome.ok:
-                    if trace is not None:
-                        trace["status"] = outcome.kind
-                        trace["error"] = outcome.error_type
+        elif state["action"] == "collecting_reschedule":
+            booking_id = state.get("booking_id")
+            new_schedule_id = self.intent._extract_booking_id(user_input)
+            if new_schedule_id is None:
+                return f"请回复有效的目标排期 ID（将把预约 #{booking_id} 改到该排期）"
+            payload = {
+                "booking_id": int(booking_id),
+                "new_schedule_id": int(new_schedule_id),
+            }
+            display = await self._build_display("reschedule_booking", payload)
+            self.pending_action = self._build_pending_action(
+                {"action": "reschedule_booking", "payload": payload}, display=display
+            )
+            await self.session.set_state(
+                session_id,
+                {
+                    "action": "confirming_write",
+                    "action_name": "reschedule_booking",
+                    "payload": payload,
+                },
+            )
+            return (
+                f"即将把预约 #{booking_id} 改期到排期 #{new_schedule_id}\n\n"
+                f'请回复 "是" 确认改期，或 "否" 取消本次操作。'
+            )
+
+        elif state["action"] == "collecting_manage_card":
+            op = state.get("op")
+            card_id = self.intent._extract_booking_id(user_input)
+            if card_id is None:
+                op_label = "激活" if op == "activate" else "解冻"
+                return f"请回复有效的会员卡 ID（要{op_label}的卡）"
+            payload = {"card_id": int(card_id), "op": op}
+            display = await self._build_display("manage_my_card", payload)
+            self.pending_action = self._build_pending_action(
+                {"action": "manage_my_card", "payload": payload}, display=display
+            )
+            await self.session.set_state(
+                session_id,
+                {
+                    "action": "confirming_write",
+                    "action_name": "manage_my_card",
+                    "payload": payload,
+                },
+            )
+            op_label = "激活" if op == "activate" else "解冻"
+            return (
+                f"即将{op_label}会员卡 #{card_id}\n\n"
+                f'请回复 "是" 确认，或 "否" 取消本次操作。'
+            )
+
+        elif state["action"] == "confirming_write":
+            action_name = state.get("action_name")
+            payload = state.get("payload")
+            spec = TOOL_SPECS.get(action_name) if isinstance(action_name, str) else None
+            if spec is None or not spec.is_write or not isinstance(payload, dict):
+                await self.session.clear_state(session_id)
+                return "状态异常，请重新开始"
+
+            if user_input in CONFIRM_YES:
+                try:
+                    outcome = await self._call_tool(
+                        trace,
+                        f"tool_{action_name}_confirmed",
+                        action_name,
+                        payload,
+                    )
+
+                    if not outcome.ok:
+                        if trace is not None:
+                            trace["status"] = outcome.kind
+                            trace["error"] = outcome.error_type
+                        self.logger.error(
+                            f"写操作失败: session={session_id}, action={action_name}, "
+                            f"error_type={outcome.error_type}"
+                        )
+                        # 失败后清除确认态，用户可重新发起
+                        await self.session.clear_state(session_id)
+                        return outcome.text
+
+                    await self.session.clear_state(session_id)
+
+                    self.logger.info(
+                        f"写操作成功（会话内确认）: session={session_id}, action={action_name}, "
+                        f"user_id={self.user_id}"
+                    )
+
+                    if action_name == "create_booking":
+                        return (
+                            f"预约成功！\n\n"
+                            f"课程：{state.get('summary') or payload.get('schedule_id')}\n"
+                            f"详情：{outcome.text}\n\n"
+                            f"请准时参加，如需取消请提前 2 小时告知。"
+                        )
+                    return f"操作成功！\n\n处理结果：{outcome.text}"
+
+                except BusinessException as exc:
+                    self._mark_error(trace, "business_error", exc)
                     self.logger.error(
-                        f"预约失败: session={session_id}, schedule_id={selected_schedule['id']}, "
-                        f"error_type={outcome.error_type}"
+                        f"写操作失败: session={session_id}, action={action_name}, "
+                        f"error_type={type(exc).__name__}"
                     )
                     await self.session.clear_state(session_id)
-                    return outcome.text
+                    return self._handle_business_error(exc)
+                except Exception as exc:
+                    self._mark_error(trace, "system_error", exc)
+                    self.logger.error(
+                        f"写操作失败: session={session_id}, action={action_name}, "
+                        f"error_type={type(exc).__name__}"
+                    )
+                    await self.session.clear_state(session_id)
+                    return self._handle_business_error(exc)
 
-                await self.session.clear_state(session_id)
-
+            elif user_input in CONFIRM_NO:
                 self.logger.info(
-                    f"预约成功: session={session_id}, schedule_id={selected_schedule['id']}, "
-                    f"user_id={self.user_id}"
+                    f"用户放弃写操作: session={session_id}, action={action_name}"
                 )
+                await self.session.clear_state(session_id)
+                return "好的，已取消操作，没有产生任何改动。"
 
+            else:
                 return (
-                    f"预约成功！\n\n"
-                    f"课程：{state.get('keyword', '未知')}\n"
-                    f"时间：{selected_schedule['date']} {selected_schedule['time']}\n"
-                    f"老师：{selected_schedule['teacher']}\n"
-                    f"详情：{outcome.text}\n\n"
-                    f"请准时参加，如需取消请提前 2 小时告知。"
+                    f"无法识别您的回复「{user_input}」\n\n"
+                    f'请回复 "是" 确认执行，或 "否" 放弃本次操作。'
                 )
-
-            except BusinessException as exc:
-                self._mark_error(trace, "business_error", exc)
-                self.logger.error(
-                    f"预约失败: session={session_id}, schedule_id={selected_schedule['id']}, "
-                    f"error_type={type(exc).__name__}"
-                )
-                await self.session.clear_state(session_id)
-                return self._handle_business_error(exc)
-            except Exception as exc:
-                self._mark_error(trace, "system_error", exc)
-                self.logger.error(
-                    f"预约失败: session={session_id}, schedule_id={selected_schedule['id']}, "
-                    f"error_type={type(exc).__name__}"
-                )
-                await self.session.clear_state(session_id)
-                return self._handle_business_error(exc)
 
         elif state["action"] == "confirming_cancel":
-            if user_input in ["是", "yes", "y", "确认", "确定"]:
+            if user_input in CONFIRM_YES:
                 booking_id = state.get("booking_id")
                 if not booking_id:
                     await self.session.clear_state(session_id)
@@ -804,7 +1355,7 @@ class AgentRuntime:
                     await self.session.clear_state(session_id)
                     return self._handle_business_error(exc)
 
-            elif user_input in ["否", "no", "n", "取消", "不取消了"]:
+            elif user_input in CONFIRM_NO:
                 self.logger.info(f"用户取消操作: session={session_id}, action=confirming_cancel")
                 await self.session.clear_state(session_id)
                 return "好的，已取消操作。您的预约保持不变。"
@@ -862,31 +1413,41 @@ class AgentRuntime:
     # 分布式锁（防止并发导致重复预约）
     # ============================================================
 
-    async def _acquire_lock(self, lock_key: str, ttl: int | None = None) -> bool:
+    async def _acquire_lock(self, lock_key: str, ttl: int | None = None) -> str | None:
         """
-        获取分布式锁
+        获取分布式锁，成功返回本次持有的锁令牌（uuid4 hex），失败返回 None
 
         使用 Redis SET NX EX 命令：
         - NX = 只在 key 不存在时设置（互斥）
         - EX = 自动过期时间（防死锁）
+        - value = 本次调用唯一的 uuid（不是固定 "1"）
 
         面试要点：
           为什么用 SET NX EX 而不是单独的 SETNX + EXPIRE？
           因为这两个操作不是原子的，如果 SETNX 成功但 EXPIRE 失败，
           锁就永远不会过期（死锁）。SET NX EX 是原子操作。
 
+          为什么 value 必须是唯一 uuid？
+          释放锁要 compare-and-delete：如果锁已超时被其他人拿到，
+          固定值 "1" 会让 A 误删 B 的锁；唯一令牌才能区分持有者。
+
         TTL：LLM 启用时按总预算 + 5 秒余量计算，避免模型请求期间锁提前过期。
         """
         if ttl is None:
             ttl = self._lock_ttl_seconds()
 
+        token = uuid.uuid4().hex
+
         if not self.session.redis:
-            return True
+            # 无 Redis（本地/单测）：视为已持锁，释放时同样 no-op
+            return token
 
         try:
-            return await self.session.redis.set(lock_key, "1", nx=True, ex=ttl)
+            acquired = await self.session.redis.set(lock_key, token, nx=True, ex=ttl)
         except Exception:
-            return True
+            # 保持既有行为：Redis 故障不阻断对话（fail-open），只是失去并发保护
+            return token
+        return token if acquired else None
 
     def _lock_ttl_seconds(self) -> int:
         """LLM 启用时为 max(5, 总预算秒数 + 5)，否则保持 5 秒。"""
@@ -895,7 +1456,7 @@ class AgentRuntime:
         budget_seconds = get_settings().AI_LLM_TOTAL_BUDGET_MS // 1000
         return max(5, budget_seconds + 5)
 
-    async def _release_lock(self, lock_key: str):
+    async def _release_lock(self, lock_key: str, token: str | None = None):
         """
         安全释放分布式锁（Lua 脚本保证原子性）
 
@@ -905,9 +1466,10 @@ class AgentRuntime:
           此时 DEL 会误删别人的锁。
 
           Lua 脚本保证 GET + DEL 是原子操作：
-          只有当锁的值还是自己设置的"1"时才删除。
+          只有当锁的值还是自己持有的唯一令牌时才删除（compare-and-delete）。
+          令牌为 None / 空时直接放弃释放，宁可等 TTL 过期也不冒险删别人的锁。
         """
-        if not self.session.redis:
+        if not self.session.redis or not token:
             return
 
         try:
@@ -918,7 +1480,7 @@ class AgentRuntime:
                 return 0
             end
             """
-            await self.session.redis.eval(lua_script, 1, lock_key, "1")
+            await self.session.redis.eval(lua_script, 1, lock_key, token)
         except Exception:
             pass
 

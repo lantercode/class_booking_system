@@ -98,8 +98,17 @@ class RateLimiter:
         )
 
     def _default_key_func(self, request: Request) -> str:
-        """默认的 Key 生成函数（基于 IP + 路径）"""
-        client_ip = request.client.host if request.client else "unknown"
+        """默认的 Key 生成函数（基于客户端 IP + 路径）
+
+        S-3：生产环境 API 位于 nginx 之后，``request.client.host`` 拿到的是代理 IP，
+        直接用它限流会导致所有用户共用一个桶（等于全局限流）。因此优先取
+        ``X-Forwarded-For`` 的第一跳（真实客户端），缺失时才回退到直连 IP。
+        """
+        forwarded_for = request.headers.get("x-forwarded-for")
+        if forwarded_for:
+            client_ip = forwarded_for.split(",")[0].strip() or "unknown"
+        else:
+            client_ip = request.client.host if request.client else "unknown"
         path = request.url.path
         return f"rate_limit:{client_ip}:{path}"
 
@@ -330,7 +339,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         authorization = request.headers.get("authorization") or ""
         if not authorization.startswith("Bearer "):
             return None
-        payload = decode_token(authorization[7:])
+        payload = decode_token(authorization[7:], expected_type="access")
         user_id = payload.get("user_id") if payload else None
         if not isinstance(user_id, int) or isinstance(user_id, bool) or user_id <= 0:
             return None
@@ -357,6 +366,10 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
             limit, window = path_rule
         else:
             limit, window = self.limiter.default_limit, self.limiter.default_window
+
+        # S-3：limit <= 0 表示显式关闭该路径限流（测试环境通过 AUTH_RATE_LIMIT=0 使用）
+        if limit <= 0:
+            return await call_next(request)
 
         # 用户级 key：只对显式声明 user_key_paths 的路径启用，避免全站解析 JWT
         key = None

@@ -18,8 +18,9 @@
       :session-id="sessionId"
       theme="champagne"
       :show-clear="true"
-      :auto-restore-history="false"
+      :auto-restore-history="true"
       class="ai-page-panel"
+      @message-sent="onMessageSent"
     />
 
     <HomeTabBar currentRoute="/pages/student/ai-assistant/index" />
@@ -27,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onBeforeMount, onMounted, ref } from "vue";
 import AiChatPanel from "@/components/AiChatPanel.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import HomeTabBar from "@/components/HomeTabBar.vue";
@@ -42,16 +43,37 @@ const navContentHeight = Math.max((menuButton.height || 32) + 10, 44);
 
 const userId = ref<string>("");
 
-// 每次进入页面使用全新会话 ID：不恢复历史消息，服务端对话上下文也从空白开始
-const entryTs = Date.now();
-const sessionId = computed(() => `student_${userId.value || "default"}_${entryTs}`);
+// T-MA-08：会话保留。进入页面时优先读取最近会话 ID，不存在才生成新会话。
+const STORAGE_KEY = "ai_last_session_id";
+const sessionId = ref<string>("");
 
-onMounted(() => {
-  if (!checkLogin("student")) return;
+const generateSessionId = (uid: string): string =>
+  `student_${uid || "default"}_${Date.now()}`;
 
+const resolveSessionId = (uid: string): string => {
+  const stored = uni.getStorageSync(STORAGE_KEY);
+  if (stored && typeof stored === "string" && stored.trim()) {
+    return stored;
+  }
+  return generateSessionId(uid);
+};
+
+onBeforeMount(() => {
   const uid = getUserId();
   userId.value = uid != null ? String(uid) : "";
+  sessionId.value = resolveSessionId(userId.value);
 });
+
+onMounted(() => {
+  checkLogin("student");
+});
+
+// 发送消息后把当前会话 ID 写回 storage，下次进入可恢复同一会话
+const onMessageSent = () => {
+  if (sessionId.value) {
+    uni.setStorageSync(STORAGE_KEY, sessionId.value);
+  }
+};
 </script>
 
 <style lang="scss" scoped>

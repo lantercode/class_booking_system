@@ -12,9 +12,9 @@ MCP Server 入口（P1：Tool 平台化）
   - 外部 MCP 客户端（stdio 独立运行）没有可信上下文，一律拒绝执行；
     绝不退化为主机全表/跨租户查询。
 
-Tool 契约清单（name / 所需角色 / 写操作 / 入参 / 返回）：
+Tool 契约清单（name / 所需权限码 / 写操作 / 入参 / 返回）：
 
-  | Tool             | 角色                         | 写 | 入参                                   | 返回 |
+  | Tool             | 权限码（任一）                 | 写 | 入参                                   | 返回 |
   |------------------|------------------------------|----|----------------------------------------|------|
   | query_courses    | student/teacher/admin/super  | 否 | keyword, category, level               | 课程列表文本 |
   | query_schedules  | student/teacher/admin/super  | 否 | date(YYYY-MM-DD), keyword, days(1-30)  | 排期列表文本 |
@@ -35,6 +35,7 @@ Tool 契约清单（name / 所需角色 / 写操作 / 入参 / 返回）：
 
 from __future__ import annotations
 
+import inspect
 import logging
 import re
 from contextlib import contextmanager
@@ -45,18 +46,21 @@ from typing import Any, Literal
 
 from fastmcp import FastMCP
 
+from app.ai.harness.redaction import mask_person_name
 from app.core.database import SessionLocal
 from app.core.exceptions import BusinessException, DanceSaasException
-from app.core.rbac import get_user_role_codes
+from app.core.rbac import get_user_permissions, get_user_role_codes
 from app.core.tenant_context import get_tenant_id
 from app.core.tenant_context import tenant_id as _tenant_id_var
 from app.core.tenant_context import user_id as _user_id_var
 from app.modules.booking.models import BookingStatus
-from app.modules.booking.schemas import BookingCreate
+from app.modules.booking.schemas import BookingCreate, BookingRescheduleRequest
 from app.modules.booking.service import BookingService
 from app.modules.course.service import CourseService
+from app.modules.membership.models import CardStatus
 from app.modules.membership.service import MembershipCardService
 from app.modules.schedule.service import ScheduleService
+from app.modules.tenant.service import TenantService
 from app.modules.user.service import UserService
 
 logger = logging.getLogger(__name__)
@@ -91,10 +95,17 @@ class ToolOutcome:
     code: int = 0
     error_type: str | None = None
     data: dict[str, Any] | None = None  # 机器可读结果（避免 Runtime 从不可信文本反解析）
+    # 落库 / 审计用的摘要文本（可选）：含第三方 PII 的工具只落摘要，不落原文
+    audit_text: str | None = None
 
     @property
     def ok(self) -> bool:
         return self.kind == "success"
+
+    @property
+    def storage_text(self) -> str:
+        """持久化用文本：优先摘要，其次原文（记录器还会二次脱敏手机号）。"""
+        return self.audit_text or self.text
 
 
 class ToolBusinessError(Exception):
@@ -106,7 +117,6 @@ class ToolBusinessError(Exception):
         self.code = code
         self.error_type = error_type
 
-
 @dataclass(frozen=True, slots=True)
 class ToolContext:
     """可信调用上下文：只允许由已认证的 Runtime / 宿主注入。"""
@@ -114,6 +124,9 @@ class ToolContext:
     user_id: int
     tenant_id: int
     role_id: int | None = None
+    # 写操作幂等键：由已认证宿主（confirm_action 取 JWT jti）注入，
+    # 透传给 Service 层做幂等重放判定，Tool 不自行生成幂等键。
+    idempotency_key: str | None = None
 
 
 _tool_ctx: ContextVar[ToolContext | None] = ContextVar("mcp_tool_context", default=None)
@@ -151,16 +164,33 @@ def tool_context(context: ToolContext):
 class ToolSpec:
     name: str
     handler_name: str
+    # 仅用于 tools[] 清单可见性（catalog 过滤），不参与执行期授权判定
     required_roles: frozenset[str]
     is_write: bool
     input_fields: frozenset[str]
     # 供 LLM 工具清单使用的元数据；parameters.properties 必须与 input_fields 一致
     description: str = ""
     parameters: dict[str, Any] = field(default_factory=dict)
+    # 第四关 Input Validation：必填业务入参（必须 ⊆ input_fields）
+    required_fields: frozenset[str] = frozenset()
+    # 第二关 Authorization：RBAC 权限码（任一命中即通过，复用 core/rbac）
+    required_permissions: frozenset[str] = frozenset()
 
 
 _READ_ROLES = frozenset({"student", "teacher", "admin", "super_admin"})
 _STUDENT_ONLY = frozenset({"student"})
+
+# ============================================================
+# 权限码映射（复用现有 permissions 表数据，不新增权限体系）
+#   - 业务读取：booking:view（学员）/ course:create、schedule:create（教学与管理角色）
+#   - 学员自助写：booking:view（写工具另需学员主体身份，见 _require_student_role）
+#   - 机构级续费提醒：booking:manage（教师 / 管理员）
+# 现有权限码粒度无法区分「学员写」与「学员读」，据此以 booking:view 表达，
+# 数据范围仍由 Tool 只取本人 + Service 层归属校验兜底。
+# ============================================================
+_READ_PERMISSIONS = frozenset({"booking:view", "course:create", "schedule:create"})
+_SELF_SERVICE_PERMISSIONS = frozenset({"booking:view"})
+_STAFF_ALERT_PERMISSIONS = frozenset({"booking:manage"})
 
 # 各 Tool 的 JSON Schema（枚举 / 范围必须与 Handler 的 _validate_* 口径一致）
 _QUERY_COURSES_PARAMETERS: dict[str, Any] = {
@@ -246,6 +276,7 @@ _CREATE_BOOKING_PARAMETERS: dict[str, Any] = {
             "description": "会员卡 ID（私教课必填，普通课可空）",
         },
     },
+    "required": ["schedule_id"],
     "additionalProperties": False,
 }
 
@@ -263,6 +294,7 @@ _CANCEL_BOOKING_PARAMETERS: dict[str, Any] = {
             "description": "取消原因（<=200 字）",
         },
     },
+    "required": ["booking_id"],
     "additionalProperties": False,
 }
 
@@ -291,15 +323,125 @@ _QUERY_EXPIRING_CARDS_PARAMETERS: dict[str, Any] = {
     "additionalProperties": False,
 }
 
+_RESCHEDULE_BOOKING_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "booking_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "原预约 ID",
+        },
+        "new_schedule_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "目标排期 ID（与原排期相同=同排期改派）",
+        },
+        "new_membership_card_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "目标会员卡 ID；不传=沿用原卡",
+        },
+        "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "改期/改派原因（<=200 字）",
+        },
+    },
+    "required": ["booking_id", "new_schedule_id"],
+    "additionalProperties": False,
+}
+
+_GET_MY_CARD_TRANSACTIONS_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "card_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "会员卡 ID；不传则聚合本人全部卡的流水",
+        },
+        "operation_type": {
+            "type": "string",
+            "enum": ["issue", "consume", "restore", "recharge", "refund", "adjust", "expire"],
+            "description": "流水操作类型筛选",
+        },
+        "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "default": 1,
+            "description": "页码，默认 1",
+        },
+        "page_size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "每页条数，默认 20，最大 50",
+        },
+    },
+    "additionalProperties": False,
+}
+
+_RECOMMEND_CARD_FOR_SCHEDULE_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "schedule_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "排期 ID",
+        },
+    },
+    "required": ["schedule_id"],
+    "additionalProperties": False,
+}
+
+_GET_SCHEDULE_DETAIL_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "schedule_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "排期 ID",
+        },
+    },
+    "required": ["schedule_id"],
+    "additionalProperties": False,
+}
+
+_GET_BOOKING_POLICY_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": False,
+}
+
+_MANAGE_MY_CARD_PARAMETERS: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "card_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "会员卡 ID",
+        },
+        "op": {
+            "type": "string",
+            "enum": ["activate", "unfreeze"],
+            "description": "操作类型：activate=激活 / unfreeze=解冻",
+        },
+    },
+    "required": ["card_id", "op"],
+    "additionalProperties": False,
+}
+
 TOOL_SPECS: dict[str, ToolSpec] = {
     "query_courses": ToolSpec(
         "query_courses",
-        "query_courses",
+        "query_courses_impl",
         _READ_ROLES,
         False,
         frozenset({"keyword", "category", "level"}),
         description="搜索课程列表，支持按关键词、分类、难度等级筛选",
         parameters=_QUERY_COURSES_PARAMETERS,
+        required_permissions=_READ_PERMISSIONS,
     ),
     "query_schedules": ToolSpec(
         "query_schedules",
@@ -309,15 +451,17 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         frozenset({"date", "keyword", "days"}),
         description="查询指定日期范围内的排期列表",
         parameters=_QUERY_SCHEDULES_PARAMETERS,
+        required_permissions=_READ_PERMISSIONS,
     ),
     "get_my_bookings": ToolSpec(
         "get_my_bookings",
-        "get_my_bookings",
+        "get_my_bookings_impl",
         _READ_ROLES,
         False,
         frozenset({"status"}),
         description="查询当前用户的预约记录",
         parameters=_GET_MY_BOOKINGS_PARAMETERS,
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
     "get_my_balance": ToolSpec(
         "get_my_balance",
@@ -327,15 +471,17 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         frozenset(),
         description="查询当前用户的课时余额",
         parameters=_GET_MY_BALANCE_PARAMETERS,
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
     "get_my_cards": ToolSpec(
         "get_my_cards",
-        "get_my_cards",
+        "get_my_cards_impl",
         _READ_ROLES,
         False,
         frozenset(),
         description="查询当前用户本人的会员卡列表（次卡课时、期限卡有效期），只返回本人数据",
         parameters=_MY_CARDS_PARAMETERS,
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
     "create_booking": ToolSpec(
         "create_booking",
@@ -345,6 +491,8 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         frozenset({"schedule_id", "membership_card_id"}),
         description="为当前用户预约指定排期的课程",
         parameters=_CREATE_BOOKING_PARAMETERS,
+        required_fields=frozenset({"schedule_id"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
     "cancel_booking": ToolSpec(
         "cancel_booking",
@@ -354,6 +502,8 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         frozenset({"booking_id", "reason"}),
         description="取消当前用户的指定预约",
         parameters=_CANCEL_BOOKING_PARAMETERS,
+        required_fields=frozenset({"booking_id"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
     "query_expiring_cards": ToolSpec(
         "query_expiring_cards",
@@ -362,10 +512,76 @@ TOOL_SPECS: dict[str, ToolSpec] = {
         False,
         frozenset({"days", "credits_threshold", "limit"}),
         description=(
-            "查询全机构即将到期或剩余课时不足的会员卡（含其他学员姓名），"
-            "仅供管理员做续费提醒；不可用于回答「我的会员卡/我的年卡」等本人自查询"
+            "查询机构内即将到期或剩余课时不足的会员卡（含学员姓名），"
+            "仅供教师（限本人可管理学员）与管理员做续费提醒；"
+            "不可用于回答「我的会员卡/我的年卡」等本人自查询"
         ),
         parameters=_QUERY_EXPIRING_CARDS_PARAMETERS,
+        required_permissions=_STAFF_ALERT_PERMISSIONS,
+    ),
+    "get_schedule_detail": ToolSpec(
+        "get_schedule_detail",
+        "get_schedule_detail_impl",
+        _STUDENT_ONLY,
+        False,
+        frozenset({"schedule_id"}),
+        description="查询指定排期的详情（课程、老师、教室、时间、容量、已约、剩余名额）",
+        parameters=_GET_SCHEDULE_DETAIL_PARAMETERS,
+        required_fields=frozenset({"schedule_id"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
+    ),
+    "get_booking_policy": ToolSpec(
+        "get_booking_policy",
+        "get_booking_policy",
+        _STUDENT_ONLY,
+        False,
+        frozenset(),
+        description="查询当前机构的预约规则（取消提前分钟数、可预约提前天数、普通课最少人数、普通课取消提前分钟数）",
+        parameters=_GET_BOOKING_POLICY_PARAMETERS,
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
+    ),
+    "get_my_card_transactions": ToolSpec(
+        "get_my_card_transactions",
+        "get_my_card_transactions_impl",
+        _STUDENT_ONLY,
+        False,
+        frozenset({"card_id", "operation_type", "page", "page_size"}),
+        description="查询当前用户会员卡的消费流水（可按卡 ID / 操作类型筛选）",
+        parameters=_GET_MY_CARD_TRANSACTIONS_PARAMETERS,
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
+    ),
+    "recommend_card_for_schedule": ToolSpec(
+        "recommend_card_for_schedule",
+        "recommend_card_for_schedule_impl",
+        _STUDENT_ONLY,
+        False,
+        frozenset({"schedule_id"}),
+        description="为指定排期推荐当前用户可用的会员卡，并返回不可用原因",
+        parameters=_RECOMMEND_CARD_FOR_SCHEDULE_PARAMETERS,
+        required_fields=frozenset({"schedule_id"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
+    ),
+    "reschedule_booking": ToolSpec(
+        "reschedule_booking",
+        "reschedule_booking",
+        _STUDENT_ONLY,
+        True,
+        frozenset({"booking_id", "new_schedule_id", "new_membership_card_id", "reason"}),
+        description="改期或改派当前用户的指定预约（换排期 / 同排期换卡）",
+        parameters=_RESCHEDULE_BOOKING_PARAMETERS,
+        required_fields=frozenset({"booking_id", "new_schedule_id"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
+    ),
+    "manage_my_card": ToolSpec(
+        "manage_my_card",
+        "manage_my_card",
+        _STUDENT_ONLY,
+        True,
+        frozenset({"card_id", "op"}),
+        description="管理当前用户本人的会员卡状态：activate 激活 / unfreeze 解冻",
+        parameters=_MANAGE_MY_CARD_PARAMETERS,
+        required_fields=frozenset({"card_id", "op"}),
+        required_permissions=_SELF_SERVICE_PERMISSIONS,
     ),
 }
 
@@ -413,19 +629,32 @@ def _sanitize_business_message(message: str) -> str:
 
 
 async def _authorize(db, ctx: ToolContext, spec: ToolSpec) -> None:
-    """第二关 Authorization：基于角色的显式授权。
+    """第二关 Authorization：RBAC 权限码（复用 core/rbac，不新建权限体系）。
 
-    Tool 层独立完成授权判断（mcp.md 第 2 关），不依赖 HTTP 装饰器；
-    不使用 PERMISSION_CHECK_BYPASS，任何角色缺失都拒绝。
+    判定口径：用户权限码与 ``spec.required_permissions`` 有交集即通过（OR）。
+    角色码不参与授权判定（``required_roles`` 仅用于 tools[] 清单可见性）；
+    权限查询失败按拒绝处理（fail closed），不使用 PERMISSION_CHECK_BYPASS。
     """
-    roles = await get_user_role_codes(db, user_id=ctx.user_id, tenant_id=ctx.tenant_id)
-    if not roles & set(spec.required_roles):
-        if "student" in spec.required_roles:
-            raise BusinessException(
-                "当前账号没有学员身份，无法执行该操作。请使用学员账号登录后再试。",
-                code=403,
-            )
-        raise BusinessException("当前账号无权使用该功能，请联系管理员", code=403)
+    if not spec.required_permissions:
+        # 注册表漂移：未声明权限码的工具一律拒绝，避免裸奔
+        logger.error("[MCP] tool without required_permissions: tool=%s", spec.name)
+        raise BusinessException("该功能暂不可用，请联系管理员", code=403)
+
+    try:
+        permissions = await get_user_permissions(
+            db, None, user_id=ctx.user_id, tenant_id=ctx.tenant_id
+        )
+    except Exception:  # noqa: BLE001 - 权限查询失败必须 fail closed
+        logger.warning(
+            "[MCP] permission lookup failed: tool=%s, user=%s, tenant=%s",
+            spec.name,
+            ctx.user_id,
+            ctx.tenant_id,
+        )
+        raise BusinessException("权限校验失败，请稍后重试", code=403) from None
+
+    if not spec.required_permissions & set(permissions or ()):
+        raise BusinessException("当前账号无权使用该功能，请联系管理员开通权限", code=403)
 
 
 async def _gate(
@@ -471,6 +700,72 @@ async def _gate(
 
 def _invalid_positive_int(value: Any) -> bool:
     return not isinstance(value, int) or isinstance(value, bool) or value <= 0
+
+
+# 入参中文名：只用于用户可读的参数错误提示，不参与业务判断
+FIELD_LABELS: dict[str, str] = {
+    "schedule_id": "排期 ID",
+    "membership_card_id": "会员卡 ID",
+    "booking_id": "预约 ID",
+    "reason": "取消原因",
+    "date": "日期",
+    "keyword": "关键词",
+    "days": "查询天数",
+    "status": "预约状态",
+    "credits_threshold": "课时阈值",
+    "limit": "返回条数",
+    "category": "课程分类",
+    "level": "难度等级",
+    "new_schedule_id": "目标排期 ID",
+    "new_membership_card_id": "目标会员卡 ID",
+    "card_id": "会员卡 ID",
+    "operation_type": "操作类型",
+    "page": "页码",
+    "page_size": "每页条数",
+    "op": "操作",
+}
+
+_JSON_TYPE_LABELS = {"integer": "整数", "string": "文本", "boolean": "布尔值"}
+_JSON_TYPE_TO_PY = {"integer": int, "string": str, "boolean": bool}
+
+
+def _require_input(spec: ToolSpec, arguments: dict[str, Any]) -> None:
+    """第四关 Input Validation：必填存在性 + 基础类型（必须在 ``_gate`` 之后调用）。
+
+    只做"能否进入业务逻辑"的判定，枚举 / 范围 / 日期等细粒度校验仍由各 Tool
+    既有 ``_validate_*`` 完成；缺失或类型不符返回用户可读的参数错误，
+    不允许把 ``TypeError`` 漏成 system_error。
+    """
+    properties = spec.parameters.get("properties") or {}
+    for name in sorted(spec.required_fields):
+        if arguments.get(name) is None:
+            label = FIELD_LABELS.get(name, name)
+            raise ToolBusinessError(
+                f"缺少必填参数：{label}，请补充后重试",
+                code=400,
+                error_type="InputValidationError",
+            )
+
+    for name, value in arguments.items():
+        if value is None:
+            continue
+        expected = (properties.get(name) or {}).get("type")
+        expected_py = _JSON_TYPE_TO_PY.get(expected)
+        if expected_py is None:
+            continue
+        if expected_py is int and (isinstance(value, bool) or not isinstance(value, int)):
+            raise ToolBusinessError(
+                f"{FIELD_LABELS.get(name, name)}格式无效，请使用{_JSON_TYPE_LABELS['integer']}",
+                code=400,
+                error_type="InputValidationError",
+            )
+        if expected_py is not int and not isinstance(value, expected_py):
+            raise ToolBusinessError(
+                f"{FIELD_LABELS.get(name, name)}格式无效，"
+                f"请使用{_JSON_TYPE_LABELS.get(expected, '正确格式')}",
+                code=400,
+                error_type="InputValidationError",
+            )
 
 
 def _validate_id(value: Any, name: str) -> int:
@@ -567,12 +862,37 @@ STATUS_LABELS = {
 
 _COURSE_CATEGORIES = {"yoga", "dance", "fitness", "kids", "other"}
 _COURSE_LEVELS = {"beginner", "intermediate", "advanced"}
+_COURSE_CATEGORY_LABELS = {
+    "yoga": "瑜伽",
+    "dance": "舞蹈",
+    "fitness": "健身",
+    "kids": "少儿",
+    "other": "其他",
+}
+_COURSE_LEVEL_LABELS = {
+    "beginner": "入门",
+    "intermediate": "进阶",
+    "advanced": "高阶",
+}
 _BOOKING_STATUSES = {
     "booked": BookingStatus.BOOKED.value,
     "cancelled": BookingStatus.CANCELLED.value,
     "checked_in": BookingStatus.CHECKED_IN.value,
     "completed": BookingStatus.COMPLETED.value,
     "no_show": BookingStatus.NO_SHOW.value,
+}
+
+_TXN_OPERATION_TYPES = {
+    "issue", "consume", "restore", "recharge", "refund", "adjust", "expire",
+}
+_CARD_OPS = {"activate", "unfreeze"}
+
+_CARD_STATUS_LABELS = {
+    CardStatus.PENDING.value: "未激活",
+    CardStatus.ACTIVE.value: "正常",
+    CardStatus.EXPIRED.value: "已过期",
+    CardStatus.FROZEN.value: "已冻结",
+    CardStatus.CANCELLED.value: "已作废",
 }
 
 
@@ -583,7 +903,24 @@ async def query_courses(
     level: str | None = None,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
+    """MCP 客户端入口：只返回文本；Runtime 走 query_courses_impl 获取结构化 data。"""
+    outcome = await query_courses_impl(
+        keyword=keyword, category=category, level=level,
+        user_id=user_id, tenant_id=tenant_id, idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def query_courses_impl(
+    keyword: str = "",
+    category: str | None = None,
+    level: str | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
     """
     搜索课程列表，支持按关键词、分类、难度等级筛选
 
@@ -594,6 +931,10 @@ async def query_courses(
     """
     async with SessionLocal() as db:
         await _gate(db, spec=TOOL_SPECS["query_courses"], user_id=user_id, tenant_id=tenant_id)
+        _require_input(
+            TOOL_SPECS["query_courses"],
+            {"keyword": keyword, "category": category, "level": level},
+        )
 
         keyword = _validate_text(keyword, "关键词", 50) or ""
         category = _validate_enum(category, "分类", _COURSE_CATEGORIES)
@@ -610,13 +951,31 @@ async def query_courses(
             page_size=10,
         )
         if not result.items:
-            return "未找到匹配的课程"
+            return ToolOutcome("success", "未找到匹配的课程", data={"items": []})
+
         lines = [f"共 {result.total} 门课程："]
+        items: list[dict[str, Any]] = []
         for c in result.items:
+            cat_label = _COURSE_CATEGORY_LABELS.get(c.category, "未分类")
+            lvl_label = _COURSE_LEVEL_LABELS.get(c.level, "未知难度")
+            duration = c.duration_minutes or 0
+            price = c.price or 0
             lines.append(
-                f"- {c.name}（{c.category}·{c.level}）{c.duration_minutes}分钟 ¥{c.price}"
+                f"- {c.name}（{cat_label}·{lvl_label}）{duration}分钟 ¥{price}"
             )
-        return "\n".join(lines)
+            items.append(
+                {
+                    "course_id": int(c.id),
+                    "name": str(c.name),
+                    "category": cat_label,
+                    "level": lvl_label,
+                    "duration_minutes": int(duration),
+                    "price": float(price),
+                }
+            )
+        return ToolOutcome(
+            "success", "\n".join(lines), data={"items": items, "total": result.total}
+        )
 
 
 async def query_schedules_impl(
@@ -625,6 +984,7 @@ async def query_schedules_impl(
     days: int = 7,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> ToolOutcome:
     """
     查询指定日期范围内的排期列表
@@ -636,6 +996,10 @@ async def query_schedules_impl(
     """
     async with SessionLocal() as db:
         await _gate(db, spec=TOOL_SPECS["query_schedules"], user_id=user_id, tenant_id=tenant_id)
+        _require_input(
+            TOOL_SPECS["query_schedules"],
+            {"date": date, "keyword": keyword, "days": days},
+        )
 
         parsed_date = _parse_date(date)
         keyword_text = _validate_text(keyword, "关键词", 50) or ""
@@ -700,10 +1064,12 @@ async def query_schedules(
     days: int = 7,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """MCP 客户端入口：只返回文本；Runtime 走 query_schedules_impl 获取结构化 data。"""
     outcome = await query_schedules_impl(
-        date=date, keyword=keyword, days=days, user_id=user_id, tenant_id=tenant_id
+        date=date, keyword=keyword, days=days, user_id=user_id, tenant_id=tenant_id,
+        idempotency_key=idempotency_key,
     )
     return outcome.text
 
@@ -713,6 +1079,7 @@ async def get_my_bookings(
     status: str | None = None,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """
     查询当前用户的预约记录
@@ -720,10 +1087,23 @@ async def get_my_bookings(
     Args:
         status: 状态筛选，可选值：booked, cancelled, checked_in, completed, no_show
     """
+    outcome = await get_my_bookings_impl(
+        status=status, user_id=user_id, tenant_id=tenant_id, idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def get_my_bookings_impl(
+    status: str | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
     async with SessionLocal() as db:
         ctx = await _gate(
             db, spec=TOOL_SPECS["get_my_bookings"], user_id=user_id, tenant_id=tenant_id
         )
+        _require_input(TOOL_SPECS["get_my_bookings"], {"status": status})
 
         status_value = _validate_enum(status, "状态", set(_BOOKING_STATUSES))
         status_int = _BOOKING_STATUSES.get(status_value) if status_value else None
@@ -740,9 +1120,10 @@ async def get_my_bookings(
         )
 
         if not result.items:
-            return "暂无预约记录"
+            return ToolOutcome("success", "暂无预约记录", data={"items": []})
 
         lines = [f"共 {result.total} 条预约记录："]
+        items: list[dict[str, Any]] = []
         for b in result.items:
             status_label = STATUS_LABELS.get(b.status, f"状态{b.status}")
             course = _safe_cell(b.course_name, default="未知课程")
@@ -753,13 +1134,24 @@ async def get_my_bookings(
                     time_str += f"-{b.end_at.strftime('%H:%M')}"
             teacher = f" 教师：{_safe_cell(b.teacher_name)}" if b.teacher_name else ""
             lines.append(f"- [{status_label}] {time_str} {course}{teacher}（预约ID: {b.id}）")
-        return "\n".join(lines)
+            items.append(
+                {
+                    "booking_id": int(b.id),
+                    "course_name": course,
+                    "start_at": b.start_at.isoformat() if b.start_at else None,
+                    "status": status_label,
+                }
+            )
+        return ToolOutcome(
+            "success", "\n".join(lines), data={"items": items, "total": result.total}
+        )
 
 
 @mcp.tool(name="get_my_balance", exclude_args=["user_id", "tenant_id"])
 async def get_my_balance(
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """查询当前用户的课时余额（数据由 membership Service 提供，Tool 不直连数据库）。"""
     async with SessionLocal() as db:
@@ -786,8 +1178,20 @@ async def get_my_balance(
 async def get_my_cards(
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """查询当前用户本人的有效会员卡（含次卡课时与期限卡有效期）。"""
+    outcome = await get_my_cards_impl(
+        user_id=user_id, tenant_id=tenant_id, idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def get_my_cards_impl(
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
     async with SessionLocal() as db:
         ctx = await _gate(
             db, spec=TOOL_SPECS["get_my_cards"], user_id=user_id, tenant_id=tenant_id
@@ -797,12 +1201,16 @@ async def get_my_cards(
             db, student_id=ctx.user_id, tenant_id=ctx.tenant_id
         )
         if not cards:
-            return "您当前没有有效期内的会员卡"
+            return ToolOutcome(
+                "success", "您当前没有有效期内的会员卡", data={"items": []}
+            )
 
         now = datetime.now(UTC)
         lines = [f"您当前有 {len(cards)} 张有效会员卡："]
+        items: list[dict[str, Any]] = []
         for card in cards:
-            parts = [_safe_cell(card.get("product_name"), default="会员卡")]
+            name = _safe_cell(card.get("product_name"), default="会员卡")
+            parts = [name]
             card_no = _safe_cell(card.get("card_no"), default="")
             if card_no:
                 parts.append(f"卡号 {card_no}")
@@ -812,14 +1220,302 @@ async def get_my_cards(
             else:
                 parts.append(f"剩余 {remaining} 课时")
             expire_at = card.get("expire_at")
+            expire_at_str = None
             if expire_at is not None:
                 cmp_now = now if expire_at.tzinfo else now.replace(tzinfo=None)
                 days_left = max((expire_at - cmp_now).days, 0)
-                parts.append(
-                    f"有效期至 {expire_at.strftime('%Y-%m-%d')}（剩 {days_left} 天）"
-                )
+                expire_at_str = expire_at.strftime("%Y-%m-%d")
+                parts.append(f"有效期至 {expire_at_str}（剩 {days_left} 天）")
             lines.append("- " + " · ".join(parts))
+            items.append(
+                {
+                    "card_id": int(card.get("id")),
+                    "card_name": name,
+                    "remaining_credits": remaining,
+                    "expire_at": expire_at_str,
+                }
+            )
+        return ToolOutcome(
+            "success", "\n".join(lines), data={"items": items}
+        )
+
+
+@mcp.tool(name="get_schedule_detail", exclude_args=["user_id", "tenant_id"])
+async def get_schedule_detail(
+    schedule_id: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """查询指定排期的详情：课程名、老师、教室、时间、容量、已约、剩余名额。"""
+    outcome = await get_schedule_detail_impl(
+        schedule_id=schedule_id, user_id=user_id, tenant_id=tenant_id,
+        idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def get_schedule_detail_impl(
+    schedule_id: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["get_schedule_detail"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+        _require_input(
+            TOOL_SPECS["get_schedule_detail"], {"schedule_id": schedule_id}
+        )
+        schedule_id = _validate_id(schedule_id, "排期")
+
+        schedule = await ScheduleService().get_schedule_by_id(db, schedule_id)
+        if schedule.tenant_id != ctx.tenant_id:
+            # 跨租户不泄露存在性，统一为不存在
+            raise ToolBusinessError("排期不存在", code=404, error_type="ScheduleNotFound")
+
+        remaining = max(int(schedule.capacity) - int(schedule.booked_count), 0)
+        start = schedule.start_at.strftime("%Y-%m-%d %H:%M") if schedule.start_at else "待定"
+        end = schedule.end_at.strftime("%H:%M") if schedule.end_at else "待定"
+        course_name = _safe_cell(schedule.course_name, default="课程")
+        teacher = _safe_cell(schedule.teacher_name, default="待定")
+        classroom = _safe_cell(schedule.classroom_name, default="待定")
+        lines = [
+            f"排期 {schedule.id} 详情：",
+            f"课程：{course_name}",
+            f"老师：{teacher}",
+            f"教室：{classroom}",
+            f"时间：{start} - {end}",
+            f"容量：{schedule.capacity} 人",
+            f"已约：{schedule.booked_count} 人",
+            f"剩余名额：{remaining} 人",
+        ]
+        data = {
+            "schedule_id": int(schedule.id),
+            "course_name": course_name,
+            "teacher_name": teacher,
+            "classroom_name": classroom,
+            "start_at": start,
+            "end_at": end,
+            "capacity": int(schedule.capacity),
+            "booked_count": int(schedule.booked_count),
+            "remaining": remaining,
+        }
+        return ToolOutcome("success", "\n".join(lines), data=data)
+
+
+@mcp.tool(name="get_booking_policy", exclude_args=["user_id", "tenant_id"])
+async def get_booking_policy(
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """查询当前机构的预约规则。"""
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["get_booking_policy"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+
+        settings = await TenantService().get_settings(db, ctx.tenant_id)
+        cancel_minutes = settings.get("booking_cancel_minutes", 90)
+        advance_days = settings.get("booking_advance_days", 14)
+        min_students = settings.get("regular_min_students", 4)
+        regular_cancel = settings.get("regular_cancel_minutes", 90)
+        lines = [
+            f"预约提前天数：{advance_days} 天内可预约",
+            f"取消提前分钟数：开课前 {cancel_minutes} 分钟前可取消",
+            f"普通课最少开班人数：{min_students} 人",
+            f"普通课取消提前分钟数：开课前 {regular_cancel} 分钟前可取消",
+        ]
         return "\n".join(lines)
+
+
+@mcp.tool(name="get_my_card_transactions", exclude_args=["user_id", "tenant_id"])
+async def get_my_card_transactions(
+    card_id: int | None = None,
+    operation_type: str | None = None,
+    page: int | None = None,
+    page_size: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """查询当前用户会员卡的消费流水（可按卡 ID / 操作类型筛选）。"""
+    outcome = await get_my_card_transactions_impl(
+        card_id=card_id, operation_type=operation_type, page=page, page_size=page_size,
+        user_id=user_id, tenant_id=tenant_id, idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def get_my_card_transactions_impl(
+    card_id: int | None = None,
+    operation_type: str | None = None,
+    page: int | None = None,
+    page_size: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["get_my_card_transactions"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+        _require_input(
+            TOOL_SPECS["get_my_card_transactions"],
+            {
+                "card_id": card_id,
+                "operation_type": operation_type,
+                "page": page,
+                "page_size": page_size,
+            },
+        )
+
+        if card_id is not None:
+            card_id = _validate_id(card_id, "会员卡")
+        operation_type = _validate_enum(operation_type, "操作类型", _TXN_OPERATION_TYPES)
+        page_value = _validate_int_range(page, "页码", 1, 1000, 1)
+        page_size_value = _validate_int_range(page_size, "每页条数", 1, 50, 20)
+
+        result = await MembershipCardService().list_transactions_for_requester(
+            db,
+            ctx.tenant_id,
+            requester_user_id=ctx.user_id,
+            card_id=card_id,
+            operation_type=operation_type,
+            page=page_value,
+            page_size=page_size_value,
+        )
+
+        items = result.get("items", []) or []
+        # 单页最多 50 行，这里再防御性截断，避免异常大结果
+        items = items[:50]
+        total = int(result.get("total") or 0)
+        if not items:
+            return ToolOutcome("success", "暂无消费流水记录", data={"items": [], "total": 0})
+
+        op_labels = {
+            "issue": "开卡", "consume": "扣课", "restore": "回补",
+            "recharge": "充值", "refund": "退款", "adjust": "调整", "expire": "过期",
+        }
+        lines = [f"共 {total} 条流水（第 {page_value} 页）："]
+        block_items: list[dict[str, Any]] = []
+        for txn in items:
+            op = _safe_cell(str(getattr(txn, "operation_type", "")), default="")
+            label = op_labels.get(op, op)
+            amount = getattr(txn, "change_amount", None)
+            amount_str = f"{amount}" if amount is not None else "0"
+            balance = getattr(txn, "balance_after", None)
+            balance_str = f" 余额:{balance}" if balance is not None else ""
+            created = getattr(txn, "created_at", None)
+            time_str = ""
+            if created:
+                try:
+                    time_str = created.strftime("%m/%d %H:%M")
+                except AttributeError:
+                    time_str = str(created)[:16]
+            remark = _safe_cell(getattr(txn, "remark", None), default="")
+            lines.append(
+                f"- [{label}] {time_str} 变动:{amount_str}{balance_str}"
+                + (f" 备注:{remark}" if remark else "")
+            )
+            block_items.append(
+                {
+                    "time": time_str,
+                    "operation_type": label,
+                    "change_amount": amount if amount is not None else 0,
+                    "balance_after": balance,
+                    "card_name": _safe_cell(getattr(txn, "card_name", None), default=""),
+                }
+            )
+        return ToolOutcome(
+            "success", "\n".join(lines),
+            data={"items": block_items, "total": total, "page": page_value},
+        )
+
+
+@mcp.tool(name="recommend_card_for_schedule", exclude_args=["user_id", "tenant_id"])
+async def recommend_card_for_schedule(
+    schedule_id: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """为指定排期推荐当前用户可用的会员卡，并返回不可用原因。"""
+    outcome = await recommend_card_for_schedule_impl(
+        schedule_id=schedule_id, user_id=user_id, tenant_id=tenant_id,
+        idempotency_key=idempotency_key,
+    )
+    return outcome.text
+
+
+async def recommend_card_for_schedule_impl(
+    schedule_id: int | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> ToolOutcome:
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["recommend_card_for_schedule"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+        _require_input(
+            TOOL_SPECS["recommend_card_for_schedule"], {"schedule_id": schedule_id}
+        )
+        schedule_id = _validate_id(schedule_id, "排期")
+
+        result = await MembershipCardService().recommend_card_for_schedule(
+            db, ctx.user_id, ctx.tenant_id, schedule_id
+        )
+
+        recommended_id = result.get("recommended_card_id")
+        available = result.get("available_cards") or []
+        message = result.get("message") or ""
+
+        if recommended_id and available:
+            card = available[0]
+            name = _safe_cell(getattr(card, "product_name", None) or "会员卡", default="会员卡")
+            remaining = getattr(card, "remaining_credits", None)
+            remaining_str = "不限次数" if remaining is None else f"剩余 {remaining} 课时"
+            lines = [
+                f"推荐使用：{name}（卡ID:{recommended_id}，{remaining_str}）",
+            ]
+            if message:
+                lines.append(message)
+            expire_at_val = getattr(card, "expire_at", None)
+            if expire_at_val is None:
+                expire_at_str = None
+            elif isinstance(expire_at_val, str):
+                expire_at_str = expire_at_val[:10]
+            else:
+                expire_at_str = expire_at_val.strftime("%Y-%m-%d")
+            data = {
+                "card_id": int(recommended_id),
+                "card_name": name,
+                "remaining_credits": remaining,
+                "expire_at": expire_at_str,
+                "available_reason": message or "该卡可用于此排期",
+            }
+            return ToolOutcome("success", "\n".join(lines), data=data)
+
+        return ToolOutcome(
+            "success",
+            message or "没有可用于该排期的会员卡",
+            data={"available_reason": message or "没有可用于该排期的会员卡"},
+        )
 
 
 # ============================================================
@@ -829,10 +1525,11 @@ async def get_my_cards(
 
 @mcp.tool(name="create_booking", exclude_args=["user_id", "tenant_id"])
 async def create_booking(
-    schedule_id: int,
+    schedule_id: int | None = None,
     membership_card_id: int | None = None,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """
     为当前用户预约指定排期的课程
@@ -844,6 +1541,12 @@ async def create_booking(
     async with SessionLocal() as db:
         ctx = await _gate(
             db, spec=TOOL_SPECS["create_booking"], user_id=user_id, tenant_id=tenant_id
+        )
+        # 写操作以本人学员身份落账：主体身份约束（非 RBAC 功能授权）
+        await _require_student_role(db, ctx.user_id, "预约课程", tenant_id=ctx.tenant_id)
+        _require_input(
+            TOOL_SPECS["create_booking"],
+            {"schedule_id": schedule_id, "membership_card_id": membership_card_id},
         )
 
         schedule_id = _validate_id(schedule_id, "排期")
@@ -891,10 +1594,11 @@ async def create_booking(
 
 @mcp.tool(name="cancel_booking", exclude_args=["user_id", "tenant_id"])
 async def cancel_booking(
-    booking_id: int,
+    booking_id: int | None = None,
     reason: str | None = None,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """
     取消当前用户的指定预约
@@ -906,6 +1610,11 @@ async def cancel_booking(
     async with SessionLocal() as db:
         ctx = await _gate(
             db, spec=TOOL_SPECS["cancel_booking"], user_id=user_id, tenant_id=tenant_id
+        )
+        await _require_student_role(db, ctx.user_id, "取消预约", tenant_id=ctx.tenant_id)
+        _require_input(
+            TOOL_SPECS["cancel_booking"],
+            {"booking_id": booking_id, "reason": reason},
         )
 
         booking_id = _validate_id(booking_id, "预约")
@@ -920,6 +1629,137 @@ async def cancel_booking(
         return f"取消成功！\n课程：{result.course_name}\n预约ID：{result.id}"
 
 
+@mcp.tool(name="reschedule_booking", exclude_args=["user_id", "tenant_id"])
+async def reschedule_booking(
+    booking_id: int | None = None,
+    new_schedule_id: int | None = None,
+    new_membership_card_id: int | None = None,
+    reason: str | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """
+    改期或改派当前用户的指定预约
+
+    Args:
+        booking_id: 原预约 ID
+        new_schedule_id: 目标排期 ID（与原排期相同=同排期改派）
+        new_membership_card_id: 目标会员卡 ID；不传=沿用原卡
+        reason: 改期/改派原因（<=200 字）
+    """
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["reschedule_booking"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+        await _require_student_role(db, ctx.user_id, "改期预约", tenant_id=ctx.tenant_id)
+        _require_input(
+            TOOL_SPECS["reschedule_booking"],
+            {
+                "booking_id": booking_id,
+                "new_schedule_id": new_schedule_id,
+                "new_membership_card_id": new_membership_card_id,
+                "reason": reason,
+            },
+        )
+
+        booking_id = _validate_id(booking_id, "预约")
+        new_schedule_id = _validate_id(new_schedule_id, "目标排期")
+        if new_membership_card_id is not None:
+            new_membership_card_id = _validate_id(new_membership_card_id, "目标会员卡")
+        reason = _validate_text(reason, "改期原因", 200)
+
+        # 归属 / 状态 / 容量 / 冲突 / 幂等重放全部由 Service 层事务内校验，
+        # Tool 不自行判断归属、不绕过事务。
+        data = BookingRescheduleRequest(
+            new_schedule_id=new_schedule_id,
+            new_membership_card_id=new_membership_card_id,
+            reason=reason,
+        )
+        result = await BookingService().reschedule_booking(
+            db,
+            booking_id=booking_id,
+            data=data,
+            current_user={"user_id": ctx.user_id, "tenant_id": ctx.tenant_id},
+            idempotency_key=idempotency_key,
+        )
+
+        booking = result.booking
+        time_str = ""
+        if booking.start_at:
+            time_str = booking.start_at.strftime("%m/%d %H:%M")
+            if booking.end_at:
+                time_str += f"-{booking.end_at.strftime('%H:%M')}"
+        mode_label = "改期成功" if result.mode == "reschedule" else "改派成功"
+        course_name = _safe_cell(booking.course_name, default="课程")
+        return (
+            f"{mode_label}！\n课程：{course_name}\n时间：{time_str}\n"
+            f"新预约ID：{booking.id}"
+        )
+
+
+@mcp.tool(name="manage_my_card", exclude_args=["user_id", "tenant_id"])
+async def manage_my_card(
+    card_id: int | None = None,
+    op: str | None = None,
+    user_id: int | None = None,
+    tenant_id: int | None = None,
+    idempotency_key: str | None = None,
+) -> str:
+    """
+    管理当前用户本人的会员卡状态
+
+    Args:
+        card_id: 会员卡 ID
+        op: 操作类型，activate=激活 / unfreeze=解冻
+    """
+    async with SessionLocal() as db:
+        ctx = await _gate(
+            db,
+            spec=TOOL_SPECS["manage_my_card"],
+            user_id=user_id,
+            tenant_id=tenant_id,
+        )
+        await _require_student_role(db, ctx.user_id, "管理会员卡", tenant_id=ctx.tenant_id)
+        _require_input(
+            TOOL_SPECS["manage_my_card"],
+            {"card_id": card_id, "op": op},
+        )
+
+        card_id = _validate_id(card_id, "会员卡")
+        # op 非法值直接在 Tool 层拒绝，不进 Service（避免无效写请求占用事务）
+        if op not in _CARD_OPS:
+            raise ToolBusinessError(
+                "操作类型无效，仅支持 activate（激活）或 unfreeze（解冻）",
+                code=400,
+                error_type="InputValidationError",
+            )
+
+        service = MembershipCardService()
+        if op == "activate":
+            card = await service.activate_card(db, card_id, ctx.tenant_id, student_id=ctx.user_id)
+            action = "激活"
+        else:
+            card = await service.student_unfreeze_card(
+                db, card_id, ctx.tenant_id, student_id=ctx.user_id
+            )
+            action = "解冻"
+        await db.commit()
+
+        status_label = _CARD_STATUS_LABELS.get(int(card.status), f"状态{card.status}")
+        name = _safe_cell(
+            getattr(card, "product_name", None) or "会员卡", default="会员卡"
+        )
+        remaining = getattr(card, "remaining_credits", None)
+        remaining_str = ""
+        if remaining is not None:
+            remaining_str = f"，剩余 {remaining} 课时"
+        return f"{action}成功！\n会员卡：{name}\n状态：{status_label}{remaining_str}"
+
+
 @mcp.tool(name="query_expiring_cards", exclude_args=["user_id", "tenant_id"])
 async def query_expiring_cards(
     days: int = 7,
@@ -927,6 +1767,7 @@ async def query_expiring_cards(
     limit: int = 20,
     user_id: int | None = None,
     tenant_id: int | None = None,
+    idempotency_key: str | None = None,
 ) -> ToolOutcome:
     """
     查询即将到期或剩余课时不足的会员卡（续费提醒用）
@@ -943,10 +1784,19 @@ async def query_expiring_cards(
             user_id=user_id,
             tenant_id=tenant_id,
         )
+        _require_input(
+            TOOL_SPECS["query_expiring_cards"],
+            {"days": days, "credits_threshold": credits_threshold, "limit": limit},
+        )
 
         days_value = _validate_int_range(days, "预警天数", 1, 90, 7)
         threshold = _validate_int_range(credits_threshold, "课时阈值", 0, 100, 3)
         limit_value = _validate_int_range(limit, "返回条数", 1, 50, 20)
+
+        # 数据范围（不是授权）：管理员看全租户，教师只看自己排期下的学员
+        scope_ids = await _renewal_alert_scope(db, ctx)
+        if scope_ids == []:
+            return ToolOutcome("success", "暂无需要续费提醒的会员卡", data={"items": []})
 
         from app.modules.membership.service import membership_card_service
 
@@ -956,6 +1806,7 @@ async def query_expiring_cards(
             days=days_value,
             credits_threshold=threshold,
             limit=limit_value,
+            student_ids=scope_ids,
         )
         if not items:
             return ToolOutcome("success", "暂无需要续费提醒的会员卡", data={"items": []})
@@ -977,14 +1828,39 @@ async def query_expiring_cards(
             {
                 "card_id": item["card_id"],
                 "student_id": item["student_id"],
-                "student_name": item["student_name"],
+                # 结构化结果会进入 tool_executions / 复用缓存：姓名只保留脱敏形式
+                "student_name": mask_person_name(item.get("student_name")),
                 "product_name": item["product_name"],
                 "remaining_credits": item.get("remaining_credits"),
                 "days_left": item.get("days_left"),
             }
             for item in items
         ]
-        return ToolOutcome("success", "\n".join(lines), data={"items": safe_items})
+        # 落库只存摘要：第三方学员姓名 / 卡明细不进入 tool_executions.result_text
+        audit_text = (
+            f"续费预警清单已生成：共 {len(items)} 张会员卡需要关注（明细不落库），"
+            f"卡ID：{','.join(str(item['card_id']) for item in items[:20])}"
+        )
+        return ToolOutcome(
+            "success", "\n".join(lines), data={"items": safe_items}, audit_text=audit_text
+        )
+
+
+async def _renewal_alert_scope(db, ctx: ToolContext) -> list[int] | None:
+    """续费预警的数据范围（不是授权，授权已由 ``_authorize`` 完成）。
+
+    - 管理员 / 超级管理员：``None`` 表示全租户；
+    - 教师：仅本人排期下出现过的学员（``BookingService`` 提供归属查询）；
+    - 其他角色：空列表（无数据可返回，视同空结果）。
+    """
+    roles = await get_user_role_codes(db, user_id=ctx.user_id, tenant_id=ctx.tenant_id)
+    if roles & {"admin", "super_admin"}:
+        return None
+    if "teacher" in roles:
+        return await BookingService().list_teacher_student_ids(
+            db, teacher_id=ctx.user_id, tenant_id=ctx.tenant_id
+        )
+    return []
 
 
 # ============================================================
@@ -1003,6 +1879,23 @@ def _safe_cell(value: str | None, default: str = "待定", limit: int = 40) -> s
 def _filter_arguments(spec: ToolSpec, arguments: dict[str, Any]) -> dict[str, Any]:
     """只接受契约声明的业务入参，忽略身份字段等未声明参数。"""
     return {key: value for key, value in arguments.items() if key in spec.input_fields}
+
+
+def _is_argument_binding_error(handler, args: dict[str, Any]) -> bool:
+    """判断 TypeError 是否由"参数与签名不匹配"引起（缺参 / 多参 / 参数名漂移）。
+
+    只有绑定失败才降级为入参错误；handler 内部逻辑抛出的 TypeError 仍按系统错误处理，
+    避免把真实缺陷误记成用户入参问题。
+    """
+    try:
+        signature = inspect.signature(handler)
+    except (TypeError, ValueError):  # pragma: no cover - 内建/装饰器不可内省
+        return False
+    try:
+        signature.bind(**args, user_id=None, tenant_id=None, idempotency_key=None)
+    except TypeError:
+        return True
+    return False
 
 
 async def execute_tool(
@@ -1072,7 +1965,12 @@ async def execute_tool(
 
     with tool_context(ctx):
         try:
-            result = await handler(**args, user_id=ctx.user_id, tenant_id=ctx.tenant_id)
+            result = await handler(
+                **args,
+                user_id=ctx.user_id,
+                tenant_id=ctx.tenant_id,
+                idempotency_key=ctx.idempotency_key,
+            )
             if isinstance(result, ToolOutcome):
                 return result
             return ToolOutcome("success", result)
@@ -1091,6 +1989,25 @@ async def execute_tool(
                 _sanitize_business_message(exc.msg),
                 code=exc.code,
                 error_type=type(exc).__name__,
+            )
+        except TypeError as exc:
+            # 入参兜底（A-3）：handler 偏移导致缺参/多参时抛 TypeError，
+            # 这里是参数问题而不是系统故障，必须记 business_error（InputValidationError）。
+            if _is_argument_binding_error(handler, args):
+                logger.warning(
+                    "[MCP] tool arguments rejected by signature: tool=%s", tool_name
+                )
+                return ToolOutcome(
+                    "business_error",
+                    "参数不完整或格式不正确，请补充后重试",
+                    code=400,
+                    error_type="InputValidationError",
+                )
+            logger.error(
+                "[MCP] tool failed with TypeError inside handler: tool=%s", tool_name
+            )
+            return ToolOutcome(
+                "system_error", GENERIC_ERROR_TEXT, error_type=type(exc).__name__
             )
         except Exception as exc:
             # 系统错误：内部细节只进日志，用户侧只看到统一兜底提示

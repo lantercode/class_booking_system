@@ -116,7 +116,7 @@ const sortedModules = computed(() => {
 .changes-summary h4 {
   margin: 0 0 12px;
   font-size: 14px;
-  color: #303133;
+  color: #1a1a1a;
 }
 
 .changes-list {

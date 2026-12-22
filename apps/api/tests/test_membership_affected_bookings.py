@@ -14,11 +14,10 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from app.core.exceptions import PermissionException
+from app.core.exceptions import NotFoundException, PermissionException
 from app.core.tenant_context import set_tenant_id
 from app.modules.booking.models import BookingStatus
 from app.modules.booking.service import BookingService
@@ -414,10 +413,10 @@ async def test_b10_card_not_found_404(client: AsyncClient, env):
     tid = ids["tenant_id"]
     student, _ = await _fresh_student(client, factory, tid)
     try:
-        with pytest.raises(HTTPException) as exc_info:
+        with pytest.raises(NotFoundException) as exc_info:
             await _svc_affected(factory, tid, 987654321, student["user_id"])
-        assert exc_info.value.status_code == 404
-        assert "会员卡不存在" in str(exc_info.value.detail)
+        assert exc_info.value.code == 404
+        assert "会员卡不存在" in exc_info.value.msg
     finally:
         await cleanup(factory, tid, student_ids=[student["user_id"]])
 

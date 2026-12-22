@@ -8,7 +8,7 @@
           </el-icon>
         </div>
         <transition name="fade">
-          <span v-show="!isCollapse" class="logo-text">约课管理</span>
+          <span v-show="!isCollapse" class="logo-text">智能约课系统</span>
         </transition>
       </div>
 
@@ -16,8 +16,8 @@
         :default-active="activeMenu"
         :collapse="isCollapse"
         :collapse-transition="false"
-        background-color="#1a1a2e"
-        text-color="#a0a0b8"
+        background-color="#1c1a17"
+        text-color="#b3a898"
         active-text-color="#fff"
         router
         class="sidebar-menu"
@@ -350,7 +350,7 @@ async function handleLogout() {
 }
 
 .admin-sidebar {
-  background: #1a1a2e;
+  background: linear-gradient(180deg, #1c1a17 0%, #141311 100%);
   overflow: hidden;
   transition: width 0.3s;
 
@@ -365,13 +365,14 @@ async function handleLogout() {
       width: 36px;
       height: 36px;
       border-radius: 10px;
-      background: linear-gradient(135deg, #667eea, #764ba2);
+      background: #c9a66b;
       display: flex;
       align-items: center;
       justify-content: center;
       color: #fff;
       flex-shrink: 0;
       transition: margin 0.3s;
+      box-shadow: 2px 2px 0 rgba(0,0,0,.2);
     }
 
     .logo-text {
@@ -380,6 +381,8 @@ async function handleLogout() {
       font-weight: 700;
       color: #fff;
       white-space: nowrap;
+      font-family: "Songti SC","STSong",serif;
+      letter-spacing: 1px;
     }
   }
 
@@ -389,24 +392,24 @@ async function handleLogout() {
     :deep(.el-menu-item),
     :deep(.el-sub-menu__title) {
       &:hover {
-        background: rgba(102, 126, 234, 0.15) !important;
+        background: rgba(201, 166, 107, 0.12) !important;
       }
     }
 
     :deep(.el-menu-item.is-active) {
-      background: linear-gradient(90deg, rgba(102, 126, 234, 0.3), transparent) !important;
-      border-right: 3px solid #667eea;
+      background: rgba(201, 166, 107, 0.18) !important;
+      border-right: 3px solid #c9a66b;
     }
   }
 }
 
 .admin-header {
-  background: #fff;
+  background: rgba(255, 253, 249, 0.92);
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  border-bottom: 1px solid #e8e4dc;
   z-index: 10;
 
   .header-left {
@@ -417,9 +420,9 @@ async function handleLogout() {
 
   .collapse-btn {
     cursor: pointer;
-    color: #909399;
+    color: #8e8579;
     &:hover {
-      color: #667eea;
+      color: #c9a66b;
     }
   }
 
@@ -434,12 +437,12 @@ async function handleLogout() {
       transition: background 0.2s;
 
       &:hover {
-        background: #f5f7fa;
+        background: #f5f2ed;
       }
 
       .user-name {
         font-size: 14px;
-        color: #303133;
+        color: #1a1a1a;
       }
     }
   }
@@ -453,7 +456,7 @@ async function handleLogout() {
 
 .admin-main {
   flex: 1;
-  background: #f0f2f5;
+  background: var(--paper);
   padding: 24px;
   overflow-y: auto;
   min-height: 0;
@@ -463,7 +466,7 @@ async function handleLogout() {
   flex-shrink: 0;
   height: 48px;
   background: #fff;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid #e8e4dc;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -478,13 +481,13 @@ async function handleLogout() {
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #909399;
+    color: #8e8579;
     font-size: 13px;
     text-decoration: none;
     transition: color 0.2s;
 
     &:hover {
-      color: #667eea;
+      color: #c9a66b;
     }
 
     .footer-icon {
@@ -509,8 +512,8 @@ async function handleLogout() {
   gap: 16px;
 
   .avatar-uploader {
-    border: 1px dashed #d9d9d9;
-    border-radius: 6px;
+    border: 1px dashed #ddd8cf;
+    border-radius: 8px;
     cursor: pointer;
     position: relative;
     overflow: hidden;
@@ -522,7 +525,7 @@ async function handleLogout() {
     justify-content: center;
 
     &:hover {
-      border-color: #409eff;
+      border-color: #c9a66b;
     }
 
     .avatar-image {
@@ -538,7 +541,7 @@ async function handleLogout() {
       align-items: center;
       justify-content: center;
       gap: 4px;
-      color: #8c939d;
+      color: #8e8579;
       font-size: 12px;
     }
   }
@@ -547,7 +550,7 @@ async function handleLogout() {
     display: block;
     width: 100%;
     font-size: 12px;
-    color: #909399;
+    color: #8e8579;
     line-height: 1.5;
   }
 }

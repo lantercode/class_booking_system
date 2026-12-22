@@ -168,17 +168,17 @@ async function handleRegister() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  background: var(--paper);
   padding: 20px;
 }
 
 .register-card {
   width: 100%;
   max-width: 420px;
-  background: #fff;
+  background: var(--card);
   border-radius: 24px;
   padding: 36px 32px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  box-shadow: 6px 6px 0 rgba(26,26,26,.06);
 
   .register-header {
     text-align: center;
@@ -188,7 +188,7 @@ async function handleRegister() {
       width: 64px;
       height: 64px;
       border-radius: 18px;
-      background: linear-gradient(135deg, #667eea, #764ba2);
+      background: var(--el-color-primary);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -199,13 +199,13 @@ async function handleRegister() {
     h2 {
       font-size: 22px;
       font-weight: 700;
-      color: #1a1a2e;
+      color: #1a1a1a;
       margin: 0 0 6px;
     }
 
     p {
       font-size: 13px;
-      color: #909399;
+      color: #8e8579;
       margin: 0;
     }
   }
@@ -216,7 +216,7 @@ async function handleRegister() {
     height: 48px;
     font-size: 16px;
     font-weight: 600;
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--el-color-primary);
     border: none;
     margin-top: 4px;
 
@@ -228,11 +228,11 @@ async function handleRegister() {
   .register-footer {
     text-align: center;
     font-size: 14px;
-    color: #909399;
+    color: #8e8579;
     margin-top: 8px;
 
     a {
-      color: #667eea;
+      color: var(--el-color-primary);
       text-decoration: none;
       margin-left: 4px;
       font-weight: 500;

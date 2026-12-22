@@ -2,8 +2,16 @@
 
 > 版本：v1.0  
 > 日期：2026-12-04  
-> 状态：设计稿，待评审  
+> 状态：设计稿，**部分不采纳**（见下方说明）  
 > 前置：[能力审计](../../ai-agent-engineering-practice/08-capability-audit.md)
+
+> ⚠️ **不采纳说明（2026-12，对应审计 K-8 / 决策 D-10）**
+>
+> 本文第 214-338 行提出的「Multi-Agent 编排、顶层 `agent/` 目录、统一 `/agent/chat`」方案**不予采纳**。
+> 当前实现维持 `app/ai/` 单入口（HTTP 出口仍为 `POST /api/v1/ai/chat`），
+> 多 Agent 编排与目录重构不在当前路线图内；阅读本文架构建议时请以 D-10 与
+> `docs/ai-workflow/project-audit/06-decision-record.md` 为准。
+> 其余章节（边界、测试先行、渐进演进）仍然有效。
 
 ---
 

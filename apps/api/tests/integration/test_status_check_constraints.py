@@ -93,12 +93,18 @@ async def shared_data():
         teacher_id = (
             await session.execute(select(User).where(User.phone == SEED_TEACHER_PHONE))
         ).scalar_one().id
-        # 复用任一既有课程作为新建排期的 course_id（FK 需要真实存在的行）
-        course_id = (
-            await session.execute(
-                select(Course.id).where(Course.tenant_id == tenant_id).limit(1)
-            )
-        ).scalar_one()
+        # E-3：CI 是全新空库，不存在"任一既有课程"可复用；本文件自建课程，
+        # 避免依赖 dev 库预置数据（teardown 一并删除）。
+        set_tenant_id(tenant_id)
+        course = Course(
+            tenant_id=tenant_id,
+            name=f"状态约束测试课程{uuid4().hex[:6]}",
+            duration_minutes=60,
+        )
+        session.add(course)
+        await session.flush()
+        course_id = course.id
+        await session.commit()
 
     data = {
         "tenant_id": tenant_id,
@@ -132,6 +138,7 @@ async def shared_data():
                 CourseSchedule.capacity == 77,
             )
         )
+        await session.execute(delete(Course).where(Course.id == data["course_id"]))
         await session.commit()
     await engine.dispose()
 
@@ -502,20 +509,51 @@ class TestExistingDataIntact:
         sf = local_db
         data = shared_data
         allowed = ", ".join(str(v) for v in values)
-        async with sf() as session:
-            set_tenant_id(data["tenant_id"])
-            conn = await session.connection()
-            violation = (
-                await conn.execute(
-                    text(
-                        f"SELECT COUNT(*) FROM {table} "  # noqa: S608
-                        f"WHERE status NOT IN ({allowed})"
+
+        # E-3：CI 是全新空库（"存量数据"计数为 0），原用例断言 total>0 必然失败。
+        # 改为先在本测试内自建 1 行合法数据：既保证表非空，也让越界检查作用在真实行上，
+        # 不再依赖 dev 库预置业务数据。
+        created: dict[str, list[int]] = {
+            "booking_ids": [],
+            "schedule_ids": [],
+            "card_ids": [],
+        }
+        try:
+            if table == "bookings":
+                schedule_id = await _create_schedule(
+                    sf, data, ScheduleStatus.NORMAL.value
+                )
+                created["schedule_ids"].append(schedule_id)
+                created["booking_ids"].append(
+                    await _create_booking(
+                        sf, data, schedule_id, BookingStatus.BOOKED.value
                     )
                 )
-            ).scalar()
-            total = (
-                await conn.execute(text(f"SELECT COUNT(*) FROM {table}"))  # noqa: S608
-            ).scalar()
-            assert violation == 0, f"{table} 仍存在 {violation} 行越界 status"
-            # migration 前实测三表均非空（11/33/17 行）；存量数据未被破坏
-            assert total > 0, f"{table} 存量数据不应为空（migration 不应丢数据）"
+            elif table == "course_schedules":
+                created["schedule_ids"].append(
+                    await _create_schedule(sf, data, ScheduleStatus.NORMAL.value)
+                )
+            else:
+                created["card_ids"].append(
+                    await _create_card(sf, data, CardStatus.ACTIVE.value)
+                )
+
+            async with sf() as session:
+                set_tenant_id(data["tenant_id"])
+                conn = await session.connection()
+                violation = (
+                    await conn.execute(
+                        text(
+                            f"SELECT COUNT(*) FROM {table} "  # noqa: S608
+                            f"WHERE status NOT IN ({allowed})"
+                        )
+                    )
+                ).scalar()
+                total = (
+                    await conn.execute(text(f"SELECT COUNT(*) FROM {table}"))  # noqa: S608
+                ).scalar()
+                assert violation == 0, f"{table} 仍存在 {violation} 行越界 status"
+                # Check 约束生效后，表内数据（含测试自建行）应存在且全部合法
+                assert total > 0, f"{table} 数据不应为空（越界检查需作用在真实行上）"
+        finally:
+            await _cleanup(sf, data, **created)

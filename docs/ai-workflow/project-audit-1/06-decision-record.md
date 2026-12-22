@@ -111,7 +111,7 @@
 | # | 债务 | 状态 | 治理优先级 | 计划 |
 |---|------|------|:----:|------|
 | 1 | `PERMISSION_CHECK_BYPASS` 默认 False | ✅ 已关闭 | — | — |
-| 2 | `SKIP_TENANT_PATHS` 含 `/api/v1/courses` 通配 | ❌ 待治理 | P2 | T18-T19（Week 6） |
+| 2 | ~~`SKIP_TENANT_PATHS` 含 `/api/v1/courses` 通配~~ | ✅ **勘误：不成立**（`tenant_middleware.py:24-37` 不含 courses） | — | 真实风险转「租户 fail-open」，见 project-audit S-1/T-1 |
 | 3 | `get_current_user` 黑名单检查 | ✅ 已核实（auth.py:59 已调） | — | — |
 | 4 | `ai/rag/retriever.py` stub | ✅ 已标记 deprecated | — | D02 决策保持 |
 | 5 | mark_done/mark_failed/mark_dead 无终态校验（已修复） | ✅ 已修复 | — | Day08-12 训练后已修复 |

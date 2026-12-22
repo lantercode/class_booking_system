@@ -2,7 +2,7 @@
 
 覆盖：
 1. Worker handler：只删 ``created_at < now - retention`` 的记录，未过期保留；
-2. 分批：过期数 > batch_size 时循环删除直到耗尽，总数正确（打印 deleted=总数）；
+2. 分批：过期数 > batch_size 时循环删除直到耗尽，总数正确（日志 deleted=总数）；
 3. 调度侧双路径：``TASK_WORKER_ENABLED=true`` 只入队不删除；
    ``false`` 时同线程直调 handler 完成删除。
 
@@ -10,6 +10,7 @@
 用例结束按 key 精确清理，避免污染开发库。
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -95,7 +96,7 @@ async def _delete_jobs(factory, tenant_id: int) -> None:
 
 
 @pytest.mark.asyncio
-async def test_handler_deletes_only_expired_keys(env, capsys):
+async def test_handler_deletes_only_expired_keys(env, caplog):
     factory, ids = env
     tenant_id = ids["tenant_id"]
     now = datetime.now(UTC)
@@ -113,13 +114,14 @@ async def test_handler_deletes_only_expired_keys(env, capsys):
     )
     try:
         # 不设置租户 ContextVar：模拟 Worker 环境
-        async with factory() as db:
-            await cleanup_idempotency_keys(db, {"retention_days": 7}, tenant_id=tenant_id)
-            await db.commit()
+        with caplog.at_level(logging.INFO, logger="app.modules.task.service"):
+            async with factory() as db:
+                await cleanup_idempotency_keys(db, {"retention_days": 7}, tenant_id=tenant_id)
+                await db.commit()
 
         remaining = await _remaining_keys(factory, tenant_id, all_keys)
         assert remaining == [fresh_key]
-        assert f"tenant={tenant_id} deleted=2" in capsys.readouterr().out
+        assert f"tenant={tenant_id}" in caplog.text and "deleted=2" in caplog.text
     finally:
         await _delete_keys(factory, tenant_id, all_keys)
 
@@ -130,7 +132,7 @@ async def test_handler_deletes_only_expired_keys(env, capsys):
 
 
 @pytest.mark.asyncio
-async def test_handler_deletes_in_batches(env, capsys):
+async def test_handler_deletes_in_batches(env, caplog):
     factory, ids = env
     tenant_id = ids["tenant_id"]
     now = datetime.now(UTC)
@@ -147,14 +149,15 @@ async def test_handler_deletes_in_batches(env, capsys):
             IDEMPOTENCY_CLEANUP_BATCH_SIZE=2,
         )
         with patch("app.core.config.get_settings", lambda: fake_settings):
-            async with factory() as db:
-                await cleanup_idempotency_keys(
-                    db, {"retention_days": 7}, tenant_id=tenant_id
-                )
-                await db.commit()
+            with caplog.at_level(logging.INFO, logger="app.modules.task.service"):
+                async with factory() as db:
+                    await cleanup_idempotency_keys(
+                        db, {"retention_days": 7}, tenant_id=tenant_id
+                    )
+                    await db.commit()
 
         assert await _remaining_keys(factory, tenant_id, keys) == []
-        assert f"tenant={tenant_id} deleted=3" in capsys.readouterr().out
+        assert f"tenant={tenant_id}" in caplog.text and "deleted=3" in caplog.text
     finally:
         await _delete_keys(factory, tenant_id, keys)
 

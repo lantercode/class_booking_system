@@ -6,7 +6,7 @@ Schedule Repository - 排期数据访问层
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.base_repository import TenantAwareRepository
@@ -119,12 +119,11 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
             base_query = base_query.where(condition)
             count_query = count_query.where(condition)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(CourseSchedule.tenant_id == tenant_id)
-            count_query = count_query.where(CourseSchedule.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(CourseSchedule.tenant_id == tenant_id)
+        count_query = count_query.where(CourseSchedule.tenant_id == tenant_id)
 
         base_query = base_query.order_by(CourseSchedule.start_at.asc())
 
@@ -176,7 +175,7 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
                 "teacher_conflicts": list[CourseSchedule],
             }
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         conditions = [
             CourseSchedule.status == ScheduleStatus.NORMAL.value,
@@ -184,9 +183,8 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
             CourseSchedule.end_at > start_at,
         ]
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            conditions.append(CourseSchedule.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        conditions.append(CourseSchedule.tenant_id == tenant_id)
 
         if exclude_id:
             conditions.append(CourseSchedule.id != exclude_id)
@@ -234,14 +232,15 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
         if not schedule_ids:
             return []
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         unique_ids = sorted({int(schedule_id) for schedule_id in schedule_ids})
-        tenant_id = get_tenant_id()
+        tenant_id = require_tenant_id()
 
-        query = select(CourseSchedule).where(CourseSchedule.id.in_(unique_ids))
-        if tenant_id:
-            query = query.where(CourseSchedule.tenant_id == tenant_id)
+        query = select(CourseSchedule).where(
+            CourseSchedule.id.in_(unique_ids),
+            CourseSchedule.tenant_id == tenant_id,
+        )
 
         query = query.order_by(CourseSchedule.id.asc()).with_for_update()
         # 与 membership/repository.py 的锁查询一致：调用方可能已用 get_by_id
@@ -257,11 +256,21 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
         db: AsyncSession,
         schedule_id: int,
     ) -> bool:
-        """预约人数 +1（原子操作）
+        """预约人数 +1（原子操作，C-2）
 
-        使用 skip_locked=True：高并发抢最后名额时，被锁的请求快速返回 False，
-        而不是排队等待超时。调用方据此返回"排期已满"友好错误。
+        使用**阻塞** `FOR UPDATE`（禁止 SKIP LOCKED）：并发请求排队等行锁，
+        锁释放后 PostgreSQL 会用最新提交的数据重新评估
+        ``booked_count < capacity``——余位充足时 N 个并发全部成功，
+        最后名额仍只有一个成功（不超卖由该条件 + chk_schedule_capacity 保证）。
+
+        SKIP LOCKED 在此是错误语义：目标只有一行，被锁时跳过该行会导致
+        结果集为空，把"别人正在 +1"误判为"排期已满"（假满员）。
+        它只适用于"从多行中抢一行"的场景（如 job_queue claim）。
+
+        `SET LOCAL lock_timeout` 兜底防止长尾等待；超时（SQLSTATE 55P03）
+        由调用方 BookingService 翻译成"请稍后重试"，不与"排期已满"混淆。
         """
+        await db.execute(text("SET LOCAL lock_timeout = '3s'"))
         stmt = (
             select(CourseSchedule)
             .where(
@@ -269,7 +278,7 @@ class ScheduleRepository(TenantAwareRepository[CourseSchedule]):
                 CourseSchedule.status == ScheduleStatus.NORMAL.value,
                 CourseSchedule.booked_count < CourseSchedule.capacity,
             )
-            .with_for_update(skip_locked=True)
+            .with_for_update()
         )
         result = await db.execute(stmt)
         schedule = result.scalar_one_or_none()

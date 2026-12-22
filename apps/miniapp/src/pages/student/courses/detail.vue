@@ -15,9 +15,10 @@
       <!-- 无封面时使用与首页/课程列表一致的默认封面 -->
       <image
         v-else
-        src="/static/images/default-course-cover.jpg"
-        mode="aspectFill"
+        src="/static/images/ballet-course-default.webp"
+        mode="aspectFit"
         class="hero-image"
+        style="object-fit: contain;"
       />
       <view class="hero-overlay"></view>
     </view>

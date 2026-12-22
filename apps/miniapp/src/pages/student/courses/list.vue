@@ -35,8 +35,8 @@
             <!-- 无封面时使用与首页一致的默认封面 -->
             <image
               v-else
-              src="/static/images/default-course-cover.jpg"
-              mode="aspectFill"
+              src="/static/images/ballet-course-default.webp"
+              mode="aspectFit"
               class="cover-image"
             />
           </view>

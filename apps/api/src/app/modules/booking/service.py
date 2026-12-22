@@ -19,11 +19,12 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
     BusinessException,
+    DanceSaasException,
     NotFoundException,
     PermissionException,
     ValidationException,
@@ -268,7 +269,14 @@ class BookingService:
                 self._format_time_conflict_message(conflict_info), code=400
             )
 
-        success = await self.schedule_repo.increment_booked_count(db, data.schedule_id)
+        try:
+            success = await self.schedule_repo.increment_booked_count(db, data.schedule_id)
+        except DBAPIError as exc:
+            # C-2：阻塞行锁 + lock_timeout 超时（55P03）≠ 排期已满，
+            # 必须单独提示"稍后重试"，避免与名额耗尽混淆。
+            if getattr(exc.orig, "sqlstate", None) == "55P03":
+                raise BusinessException("当前预约人数较多，请稍后重试", code=409) from exc
+            raise
         if not success:
             raise BusinessException("预约失败，排期可能已满或已取消", code=400)
 
@@ -348,8 +356,9 @@ class BookingService:
                 await db.rollback()
                 logger.error(f"[BookingService] 会员卡校验/扣次失败: {e.detail}")
                 raise BusinessException(str(e.detail), code=e.status_code)
-            except BusinessException:
-                # membership_service 抛出的 BusinessException 直接上抛，不包装
+            except DanceSaasException:
+                # membership 业务异常（含 ValidationException：次数用完/期卡窗口外等）
+                # 必须原样上抛，保留具体业务原因；只有未预期异常才脱敏为通用文案
                 await db.rollback()
                 raise
             except Exception as e:
@@ -518,10 +527,16 @@ class BookingService:
                     idempotency_key=idempotency_key,
                 )
             except Exception as e:
-                logger.error(f"[BookingService] 会员卡恢复次数失败: {e}")
-                raise BusinessException(
-                    f"会员卡恢复次数失败，取消预约操作已撤销: {e}", code=500
+                # 异常详情只进日志（含定位所需的 booking_id / card_id），
+                # 用户可见消息固定为可读文案，禁止拼接异常原文（可能含 SQL / 内部堆栈）。
+                logger.exception(
+                    f"[BookingService] 会员卡恢复次数失败 "
+                    f"booking_id={locked_booking.id} "
+                    f"card_id={locked_booking.membership_card_id}: {e}"
                 )
+                raise BusinessException(
+                    "会员卡恢复次数失败，取消预约操作已撤销，请稍后重试", code=500
+                ) from e
 
         await db.commit()
         await db.refresh(locked_booking)
@@ -818,6 +833,11 @@ class BookingService:
                 raise BusinessException("该排期已约满", code=400)
             logger.error(f"[BookingService] 改期约束冲突: {e}")
             raise BusinessException("改期失败，请稍后重试", code=400)
+        except DanceSaasException:
+            # 会员卡/排期等业务异常（次数用完、期卡窗口外、已满等）保留原始原因，
+            # 不能被下面的兜底脱敏成通用文案（否则用户无从判断为何改期失败）
+            await db.rollback()
+            raise
         except Exception as e:
             await db.rollback()
             logger.exception(
@@ -1453,6 +1473,25 @@ class BookingService:
             page=page,
             page_size=page_size,
             items=response_items,
+        )
+
+    async def list_teacher_student_ids(
+        self,
+        db: AsyncSession,
+        *,
+        teacher_id: int,
+        tenant_id: int,
+        limit: int = 500,
+    ) -> list[int]:
+        """教师「可管理学员」范围：本人排期下有过预约（非已取消）的学员 ID。
+
+        供 AI 续费预警等场景限制教师可见数据范围（Service 层唯一口径，
+        不接受调用方传入任意学员列表）。只读、只返回本租户数据。
+        """
+        if not teacher_id or not tenant_id:
+            return []
+        return await self.repo.list_student_ids_by_teacher(
+            db, teacher_id=teacher_id, tenant_id=tenant_id, limit=limit
         )
 
     async def get_affected_bookings_by_card(

@@ -43,8 +43,9 @@
       </el-form>
 
       <div class="login-footer">
-        <span>还没有账号？</span>
-        <router-link to="/register">立即注册</router-link>
+        <!-- 注册功能暂未开放，隐藏入口 -->
+        <!-- <span>还没有账号？</span>
+        <router-link to="/register">立即注册</router-link> -->
       </div>
     </div>
   </div>
@@ -109,28 +110,33 @@ async function handleLogin() {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background:
+    radial-gradient(900px 500px at 80% 10%, rgba(201,166,107,.18), transparent 60%),
+    linear-gradient(180deg, #1c1a17 0%, #141311 100%);
 }
 
 .login-card {
   width: 420px;
   padding: 40px;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  background: #fffdfa;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.15);
+  border: 1px solid rgba(201,166,107,.2);
 }
 
 .login-title {
   text-align: center;
   font-size: 24px;
-  color: #303133;
+  color: #1a1a1a;
   margin-bottom: 4px;
+  font-family: "Songti SC","STSong",serif;
+  letter-spacing: 1px;
 }
 
 .login-subtitle {
   text-align: center;
   font-size: 14px;
-  color: #909399;
+  color: #8e8579;
   margin-bottom: 32px;
 }
 
@@ -143,10 +149,10 @@ async function handleLogin() {
 .login-footer {
   text-align: center;
   font-size: 14px;
-  color: #909399;
+  color: #8e8579;
 
   a {
-    color: #667eea;
+    color: #c9a66b;
     text-decoration: none;
     margin-left: 4px;
 

@@ -59,7 +59,7 @@
       <div class="menu-item" @click="goToMyBookings">
         <div class="menu-left">
           <div class="menu-icon" style="background: #ecf5ff">
-            <el-icon :size="20" color="#409eff"><Calendar /></el-icon>
+            <el-icon :size="20" color="#c9a66b"><Calendar /></el-icon>
           </div>
           <div class="menu-text">
             <span class="menu-name">我的预约</span>
@@ -75,7 +75,7 @@
       <div class="menu-item" @click="goToMembership">
         <div class="menu-left">
           <div class="menu-icon" style="background: #f0f9eb">
-            <el-icon :size="20" color="#67c23a"><Star /></el-icon>
+            <el-icon :size="20" color="#7cb986"><Star /></el-icon>
           </div>
           <div class="menu-text">
             <span class="menu-name">我的会员卡</span>
@@ -112,8 +112,8 @@
     <div class="menu-section">
       <div class="menu-item">
         <div class="menu-left">
-          <div class="menu-icon" style="background: #f5f7fa">
-            <el-icon :size="20" color="#303133"><User /></el-icon>
+          <div class="menu-icon" style="background: var(--paper)">
+            <el-icon :size="20" color="#1a1a1a"><User /></el-icon>
           </div>
           <div class="menu-text">
             <span class="menu-name">编辑资料</span>
@@ -125,8 +125,8 @@
 
       <div class="menu-item">
         <div class="menu-left">
-          <div class="menu-icon" style="background: #f5f7fa">
-            <el-icon :size="20" color="#303133"><Lock /></el-icon>
+          <div class="menu-icon" style="background: var(--paper)">
+            <el-icon :size="20" color="#1a1a1a"><Lock /></el-icon>
           </div>
           <div class="menu-text">
             <span class="menu-name">修改密码</span>
@@ -138,8 +138,8 @@
 
       <div class="menu-item">
         <div class="menu-left">
-          <div class="menu-icon" style="background: #f5f7fa">
-            <el-icon :size="20" color="#909399"><InfoFilled /></el-icon>
+          <div class="menu-icon" style="background: var(--paper)">
+            <el-icon :size="20" color="#8e8579"><InfoFilled /></el-icon>
           </div>
           <div class="menu-text">
             <span class="menu-name">关于</span>
@@ -337,7 +337,7 @@ async function handleLogout() {
 <style scoped lang="scss">
 .profile-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: linear-gradient(180deg, #faf8f5 0%, #f5f2ed 30%, #faf8f5 100%);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -363,12 +363,12 @@ async function handleLogout() {
 }
 
 .profile-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #c9a66b 0%, #b8956a 100%);
   margin: 20px 16px;
   border-radius: 24px;
   padding: 28px 24px 20px;
   color: #fff;
-  box-shadow: 0 8px 32px rgba(102, 126, 234, 0.3);
+  box-shadow: 4px 4px 0 rgba(26,26,26,.08);
   position: relative;
   overflow: hidden;
 
@@ -415,8 +415,8 @@ async function handleLogout() {
         width: 14px;
         height: 14px;
         border-radius: 50%;
-        background: #67c23a;
-        border: 3px solid #667eea;
+        background: #7cb986;
+        border: 3px solid var(--el-color-primary);
       }
     }
 
@@ -512,7 +512,7 @@ async function handleLogout() {
   padding: 8px 20px;
   font-size: 13px;
   font-weight: 600;
-  color: #909399;
+  color: #8e8579;
   text-transform: uppercase;
   letter-spacing: 1px;
 
@@ -520,16 +520,16 @@ async function handleLogout() {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #667eea;
+    background: var(--el-color-primary);
   }
 }
 
 .menu-section {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 12px;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .menu-item {
     display: flex;
@@ -545,7 +545,7 @@ async function handleLogout() {
     }
 
     &:active {
-      background: #fafafa;
+      background: var(--paper-2);
     }
 
     .menu-left {
@@ -614,7 +614,7 @@ async function handleLogout() {
 }
 
 .avatar-uploader :deep(.el-upload:hover) {
-  border-color: #667eea;
+  border-color: var(--el-color-primary);
 }
 
 .avatar-image {
@@ -643,7 +643,7 @@ async function handleLogout() {
     padding: 14px 0;
     font-size: 15px;
     font-weight: 600;
-    color: #f56c6c;
+    color: var(--el-color-danger);
     border: 1.5px solid #fde2e2;
     background: #fef0f0;
     transition: all 0.2s;

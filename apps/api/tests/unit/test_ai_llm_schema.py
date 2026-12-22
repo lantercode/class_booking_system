@@ -16,6 +16,10 @@ _READ_TOOL_NAMES = {
     "get_my_balance",
     "get_my_cards",
     "query_expiring_cards",
+    "get_schedule_detail",
+    "get_booking_policy",
+    "get_my_card_transactions",
+    "recommend_card_for_schedule",
 }
 _STUDENT_READ_TOOL_NAMES = {
     "query_courses",
@@ -23,8 +27,12 @@ _STUDENT_READ_TOOL_NAMES = {
     "get_my_bookings",
     "get_my_balance",
     "get_my_cards",
+    "get_schedule_detail",
+    "get_booking_policy",
+    "get_my_card_transactions",
+    "recommend_card_for_schedule",
 }
-_WRITE_TOOL_NAMES = {"create_booking", "cancel_booking"}
+_WRITE_TOOL_NAMES = {"create_booking", "cancel_booking", "reschedule_booking", "manage_my_card"}
 
 
 def test_validate_tool_specs_passes():

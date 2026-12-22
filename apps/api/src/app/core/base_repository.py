@@ -409,13 +409,10 @@ class TenantAwareRepository(BaseRepository[ModelType]):
     """
 
     async def _get_tenant_id(self) -> int:
-        """获取当前请求的租户 ID（从 ContextVar）"""
-        from app.core.tenant_context import get_tenant_id
+        """获取当前请求的租户 ID（从 ContextVar，缺失即 fail-closed）"""
+        from app.core.tenant_context import require_tenant_id
 
-        tid = get_tenant_id()
-        if not tid:
-            raise ValueError("未找到当前租户 ID，请确保多租户中间件正常工作")
-        return tid
+        return require_tenant_id()
 
     async def get_by_id(self, db: AsyncSession, id: int, **kwargs) -> ModelType | None:
         tenant_id = await self._get_tenant_id()

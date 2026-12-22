@@ -7,30 +7,31 @@
 
 ---
 
-## 1. PERMISSION_CHECK_BYPASS（auth 模块）
+## 1. PERMISSION_CHECK_BYPASS（已迁移并默认关闭）
 
-**位置**：`app.modules.auth.config.PERMISSION_CHECK_BYPASS`
+**位置**：`app.core.config.PERMISSION_CHECK_BYPASS`（`apps/api/src/app/core/config.py:144`）
 
-**现状**：当前默认为 `True`，所有端点跳过 RBAC 装饰器校验。
+**现状**：默认 `False`，RBAC 装饰器按真实权限校验（`core/rbac/checker.py:45` 只读该配置）。
+早期文档写的 `app.modules.auth.config` 位置与"默认 True"均已过期。
 
 **规则立场**：**不是可依赖的行为**。新代码一律按"bypass 不存在"的标准编写：
 - 写/管端点必须显式 `@require_permissions`
-- 不得因为"当前 bypass"而省略权限校验装饰器
+- 不得因为"当前 bypass 关闭"而省略权限校验装饰器
 - 禁止新增类似的放行开关
 
-**后续治理**：改为 `False`，逐个端点 verify RBAC 覆盖。
+**后续治理**：保持 `False`；如需临时排障必须在部署后立即恢复，且不得提交打开该开关的代码。
 
 ---
 
-## 2. SKIP_TENANT_PATHS 含 `/api/v1/courses` 通配
+## 2. ~~SKIP_TENANT_PATHS 含 `/api/v1/courses` 通配~~ ✅ 已修复
 
-**位置**：`app.middleware.tenant_middleware.SKIP_TENANT_PATHS`
+**状态**：已修复（T-1，2026-12-20 核实）
 
-**现状**：`/api/v1/courses` 被通配跳过租户识别，所有租户共享同一课程列表。
+**真实实现**：`app.middleware.tenant_middleware.SKIP_TENANT_PATHS`（`tenant_middleware.py:25-38`）当前只含
+`/docs`、`/redoc`、`/openapi.json`、`/uploads`、`/api/v1/common/health` 与登录/注册/refresh 等公开端点，
+**已移除 `/api/v1/courses` 通配**——课程查询与业务数据一样走租户过滤。
 
-**规则立场**：禁止为调试方便扩大跳过路径；新代码不得效仿。
-
-**后续治理**：确认课程是否应该租户隔离 → 若是则移除通配 → 迁移种子 → 验证生产数据。
+**规则立场**：禁止为调试方便扩大跳过路径；新增跳过项必须逐条评审并写注释说明原因。
 
 ---
 

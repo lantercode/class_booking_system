@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
@@ -8,6 +9,7 @@ from app.core.exceptions import AuthException, ValidationException
 from app.core.oss_client import resolve_object_url
 from app.core.security import (
     add_token_to_blacklist,
+    consume_token_once,
     create_access_token,
     create_refresh_token,
     decode_token,
@@ -28,6 +30,8 @@ from app.modules.auth.schemas import (
 from app.modules.auth.wechat_service import WechatService
 from app.modules.upload.service import normalize_object_key
 from app.modules.user.models import UserStatus
+
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
@@ -328,27 +332,21 @@ class AuthService:
         # 提示：调用 security.py 的 decode_jwt() 或 jwt.decode()
         # 需要捕获 jwt.ExpiredSignatureError 和 jwt.InvalidTokenError
         # 如果解码失败 → raise AuthException("Token 无效或已过期")
-        print("🔄 Step 1: 解码 Token...")
-        decoded_payload = decode_token(current_refresh_token)
+        decoded_payload = decode_token(current_refresh_token, expected_type="refresh")
         if not decoded_payload:
-            print("❌ Token 解码失败")
+            logger.debug("refresh_token: 令牌解码失败")
             raise AuthException("Token 无效或已过期")
-        print(f"✅ Token 解码成功, user_id={decoded_payload.get('user_id')}")
 
         # TODO 2: 检查 token 是否在黑名单中
         # 提示：调用 is_token_blacklisted()
         # 如果在黑名单中 → raise AuthException("Token 已失效")
-        print(
-            f"🔄 Step 2: 检查黑名单 (redis_client={type(redis_client).__name__ if redis_client else None})..."
-        )
         if redis_client:
             is_exist = await is_token_blacklisted(current_refresh_token, redis_client)
             if is_exist:
-                print("❌ Token 在黑名单中")
+                logger.debug("refresh_token: 令牌已在黑名单中")
                 raise AuthException("Token 已失效")
-            print("✅ 黑名单检查通过")
         else:
-            print("⚠️  Redis 客户端为空，跳过黑名单检查")
+            logger.warning("Redis 客户端为空，跳过黑名单检查（一次性校验失效）")
 
         # TODO 3: 提取 user_id
         # 提示：从 decoded_payload 中获取 "user_id" 字段
@@ -370,15 +368,24 @@ class AuthService:
         if user.status != UserStatus.ACTIVE.value:
             raise AuthException("账号已被禁用")
 
-        # TODO 6: 将旧的 refresh_token 加入黑名单（关键步骤！）
-        # 提示：调用 add_token_to_blacklist()
-        # 这确保了 refresh_token 只能使用一次（旋转机制）
-        print("🔄 Step 6: 将旧 Token 加入黑名单...")
+        # TODO 6: 原子消费旧的 refresh_token（关键步骤！）
+        # F-1：此处必须是"消费"而不是"先查再写"。历史上用
+        #   is_token_blacklisted() 查询 + add_token_to_blacklist() 写入，
+        #   两个 await 之间可被并发请求插入，导致同一 refresh_token 被兑换
+        #   多套凭证。consume_token_once 用 Redis SET NX 把"判断+写入"合成
+        #   一条命令，并发下只有一个请求能抢到。
         if redis_client:
-            await add_token_to_blacklist(current_refresh_token, redis_client)
-            print("✅ 已加入黑名单")
+            remaining_ttl = get_token_remaining_ttl(current_refresh_token)
+            if remaining_ttl is None:
+                remaining_ttl = settings.JWT_REFRESH_TOKEN_EXPIRE_DAYS * 86400
+            consumed = await consume_token_once(
+                current_refresh_token, redis_client, remaining_ttl
+            )
+            if not consumed:
+                logger.debug("refresh_token: 令牌已被并发请求消费")
+                raise AuthException("Token 已失效")
         else:
-            print("⚠️  Redis 客户端为空，跳过加入黑名单")
+            logger.warning("Redis 客户端为空，跳过一次性消费（轮换不具备原子性）")
 
         # TODO 7: 生成新的双 Token
         # 提示：调用 create_access_token() 和 create_refresh_token()
@@ -403,7 +410,7 @@ class AuthService:
             app_id = settings.WECHAT_APP_ID
         # 获取openid
         wechat_data = WechatService.code_to_openid(code, app_id)
-        print(f"wechat_data: {wechat_data}")
+        logger.debug("wechat_auto_login: 已获取 openid")
         openid = wechat_data["openid"]
         # 获取租户
         tenant = await AuthRepository.get_tenant_by_slug(session, tenant_slug)
@@ -485,7 +492,7 @@ class AuthService:
             if not session_key:
                 raise AuthException("绑定凭证缺少会话密钥，请重新登录")
             phone = WechatService.decrypt_phone(encrypted_data, iv, session_key)
-            print(f"微信手机号解密成功: {phone}")
+            logger.info("微信手机号解密成功")
 
         if not phone:
             raise AuthException("未获取到手机号，请授权后重试")
@@ -518,9 +525,7 @@ class AuthService:
         if "student" not in user_roles:
             raise AuthException("该账号没有学员权限，无法登录学员端小程序")
 
-        print(
-            f"[微信绑定] 准备创建微信绑定记录: user_id={user.id}, openid={openid}, app_id={app_id}"
-        )
+        logger.debug("[微信绑定] 准备创建绑定记录: user_id=%s", user.id)
 
         await AuthRepository.create_wechat_account(
             session,
@@ -533,12 +538,12 @@ class AuthService:
 
         await AuthRepository.update_user(session, user, {"last_login_at": datetime.now()})
         await session.commit()
-        print(f"[微信绑定] 事务已提交: user_id={user.id}")
+        logger.info("[微信绑定] 事务已提交: user_id=%s", user.id)
         await session.refresh(user)
 
         # 验证绑定是否成功
         verify_account = await AuthRepository.get_wechat_account_by_user_id(session, user.id)
-        print(f"[微信绑定] 验证查询结果: {verify_account}")
+        logger.debug("[微信绑定] 绑定记录校验完成: found=%s", verify_account is not None)
 
         access_token = create_access_token({"user_id": user.id, "tenant_id": user.tenant_id})
         refresh_token = create_refresh_token({"user_id": user.id})

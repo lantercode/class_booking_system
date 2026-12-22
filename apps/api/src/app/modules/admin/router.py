@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.rbac import require_permissions, require_roles
 from app.core.response import success
-from app.core.tenant_context import get_tenant_id
+from app.core.tenant_context import require_tenant_id
 from app.deps.auth import get_current_user, get_redis_client
 from app.modules.auth.models import Role, UserRole
 from app.modules.booking.models import Booking
@@ -200,7 +200,7 @@ async def admin_dashboard(
     current_user: dict = Depends(get_current_user),
 ):
     """管理员 Dashboard - 聚合统计数据"""
-    tenant_id = get_tenant_id()
+    tenant_id = require_tenant_id()
 
     total_users_result = await db.execute(
         select(func.count())

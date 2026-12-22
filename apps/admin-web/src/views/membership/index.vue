@@ -143,7 +143,7 @@
             <div style="line-height: 1.6">
               <div
                 :style="{
-                  color: getFrozenRemainingDaysNum(row) <= 0 ? '#e6a23c' : '#67c23a',
+                  color: getFrozenRemainingDaysNum(row) <= 0 ? '#e6a23c' : '#7cb986',
                   fontSize: '13px',
                   fontWeight: 500,
                 }"
@@ -267,25 +267,25 @@
         </el-form-item>
         <el-form-item v-if="selectedProduct?.card_type === 'count'" label="总次数">
           <el-input-number v-model="form.total_credits" :min="1" disabled style="width: 100%" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">
+          <span style="margin-left: 8px; color: #8e8579; font-size: 12px">
             次数由产品决定，不可修改
           </span>
         </el-form-item>
         <el-form-item v-if="selectedProduct?.card_type === 'count'" label="有效天数">
           <el-input-number v-model="form.validity_days" :min="1" disabled style="width: 100%" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">
+          <span style="margin-left: 8px; color: #8e8579; font-size: 12px">
             天数由产品决定，不可修改
           </span>
         </el-form-item>
         <el-form-item v-if="selectedProduct?.card_type === 'period'" label="有效天数">
           <el-input-number v-model="form.validity_days" :min="1" disabled style="width: 100%" />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">
+          <span style="margin-left: 8px; color: #8e8579; font-size: 12px">
             天数由产品决定，不可修改
           </span>
         </el-form-item>
         <el-form-item v-if="selectedProduct?.card_type === 'unlimited'" label="计费方式">
           <el-tag type="success"> 无限卡 </el-tag>
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">
+          <span style="margin-left: 8px; color: #8e8579; font-size: 12px">
             无限卡无次数和天数限制
           </span>
         </el-form-item>
@@ -302,7 +302,7 @@
           <div v-if="minValidDate" style="margin-top: 4px; color: #e6a23c; font-size: 12px">
             因学员已有有效卡，最早可选日期：<strong>{{ minValidDate }}</strong>
           </div>
-          <div v-else style="margin-top: 4px; color: #909399; font-size: 12px">
+          <div v-else style="margin-top: 4px; color: #8e8579; font-size: 12px">
             选择日期后，生效时间将为当天的 00:00:00，到期时间为有效期最后一天的 23:59:59
           </div>
         </el-form-item>
@@ -450,7 +450,7 @@
             :max="365"
             style="width: 100%"
           />
-          <span style="margin-left: 8px; color: #909399; font-size: 12px">1-365天</span>
+          <span style="margin-left: 8px; color: #8e8579; font-size: 12px">1-365天</span>
         </el-form-item>
         <el-form-item label="冻结原因" prop="reason">
           <el-input
@@ -904,9 +904,9 @@ function getOperationTypeText(type: string): string {
 }
 
 function getChangeAmountColor(amount: number): string {
-  if (amount > 0) return '#67c23a'
-  if (amount < 0) return '#f56c6c'
-  return '#909399'
+  if (amount > 0) return '#7cb986'
+  if (amount < 0) return '#d4847a'
+  return '#8e8579'
 }
 
 async function fetchCards() {
@@ -1536,16 +1536,16 @@ onMounted(() => {
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 /* F6.10 卡详情弹窗：课时流水 */
 .transactions-section {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px dashed #ebeef5;
+  border-top: 1px dashed var(--line);
 }
 
 .transactions-section .section-header {
@@ -1555,14 +1555,14 @@ onMounted(() => {
 .transactions-section .section-title {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #1a1a1a;
 }
 
 .transaction-error-block {
   padding: 24px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 8px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 .transaction-pagination {
@@ -1575,7 +1575,7 @@ onMounted(() => {
 .affected-section {
   margin-top: 4px;
   padding-top: 12px;
-  border-top: 1px dashed #ebeef5;
+  border-top: 1px dashed var(--line);
 }
 
 .affected-error {
@@ -1589,7 +1589,7 @@ onMounted(() => {
 
 .affected-empty {
   font-size: 13px;
-  color: #909399;
+  color: #8e8579;
 }
 
 .affected-list {
@@ -1607,7 +1607,7 @@ onMounted(() => {
   padding: 6px 0;
   font-size: 13px;
   color: #606266;
-  border-bottom: 1px solid #f5f7fa;
+  border-bottom: 1px solid var(--line);
 }
 
 .affected-list li:last-child {
@@ -1616,19 +1616,19 @@ onMounted(() => {
 
 .affected-course {
   font-weight: 500;
-  color: #303133;
+  color: #1a1a1a;
 }
 
 .affected-time {
   flex: 1;
-  color: #909399;
+  color: #8e8579;
   font-size: 12px;
 }
 
 .affected-hint {
   margin-top: 8px;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 /* 续卡提示对话框样式 */
@@ -1677,7 +1677,7 @@ onMounted(() => {
 }
 
 .renewal-rules {
-  background: #f5f7fa;
+  background: var(--paper);
   padding: 12px;
   border-radius: 8px;
   margin-bottom: 12px;
@@ -1697,13 +1697,13 @@ onMounted(() => {
 
 .rules-hint {
   font-size: 12px;
-  color: #67c23a;
+  color: var(--el-color-success);
   margin-top: 6px;
 }
 
 .renewal-footer {
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 .batch-cancel-info {
@@ -1715,7 +1715,7 @@ onMounted(() => {
     color: #606266;
 
     strong {
-      color: #f56c6c;
+      color: var(--el-color-danger);
       font-size: 16px;
     }
   }
@@ -1724,10 +1724,10 @@ onMounted(() => {
 .selected-cards-list {
   max-height: 200px;
   overflow-y: auto;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px;
-  background: #fafafa;
+  background: var(--paper-2);
 
   &::-webkit-scrollbar {
     width: 4px;
@@ -1738,7 +1738,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -1754,7 +1754,7 @@ onMounted(() => {
   gap: 12px;
   padding: 8px;
   margin-bottom: 4px;
-  background: #fff;
+  background: var(--card);
   border-radius: 4px;
   font-size: 13px;
   color: #606266;
@@ -1769,7 +1769,7 @@ onMounted(() => {
   }
 
   span:nth-child(2) {
-    color: #909399;
+    color: #8e8579;
     min-width: 100px;
   }
 }
@@ -1777,7 +1777,7 @@ onMounted(() => {
 /* 冲突处理对话框样式 */
 .conflict-dialog-content {
   .card-info {
-    background: #f5f7fa;
+    background: var(--paper);
     padding: 16px;
     border-radius: 8px;
     margin-bottom: 20px;
@@ -1793,13 +1793,13 @@ onMounted(() => {
       }
 
       .label {
-        color: #909399;
+        color: #8e8579;
         min-width: 80px;
         flex-shrink: 0;
       }
 
       .value {
-        color: #303133;
+        color: #1a1a1a;
         font-weight: 500;
 
         &.product-name {
@@ -1832,17 +1832,17 @@ onMounted(() => {
       align-items: center;
       font-size: 14px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
       margin-bottom: 12px;
     }
 
     .conflict-cards-list {
       max-height: 200px;
       overflow-y: auto;
-      border: 1px solid #ebeef5;
+      border: 1px solid var(--line);
       border-radius: 8px;
       padding: 8px;
-      background: #fafafa;
+      background: var(--paper-2);
 
       &::-webkit-scrollbar {
         width: 4px;
@@ -1853,16 +1853,16 @@ onMounted(() => {
       }
 
       &::-webkit-scrollbar-thumb {
-        background: #dcdfe6;
+        background: var(--line);
         border-radius: 2px;
       }
 
       .conflict-card-item {
         padding: 16px 20px;
         margin-bottom: 12px;
-        background: #fff;
+        background: var(--card);
         border-radius: 8px;
-        border: 1px solid #ebeef5;
+        border: 1px solid var(--line);
 
         &:last-child {
           margin-bottom: 0;
@@ -1878,7 +1878,7 @@ onMounted(() => {
             .card-product-name {
               font-size: 15px;
               font-weight: 500;
-              color: #303133;
+              color: #1a1a1a;
             }
 
             .card-no-badge {
@@ -1900,7 +1900,7 @@ onMounted(() => {
             flex-wrap: wrap;
             gap: 12px;
             font-size: 13px;
-            color: #909399;
+            color: #8e8579;
             line-height: 1.8;
 
             span {
@@ -1918,7 +1918,7 @@ onMounted(() => {
     .section-title {
       font-size: 14px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
       margin-bottom: 12px;
     }
 

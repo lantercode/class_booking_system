@@ -16,6 +16,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.tenant_context import (
     set_tenant_id,
+    set_tenant_scope_required,
 )
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,8 @@ class TenantASGIMiddleware:
 
         # 设置到 ContextVar
         set_tenant_id(tenant_id)
+        # T-1：标记已进入租户作用域，tenant_query 在本作用域内缺租户即 fail-closed
+        set_tenant_scope_required(True)
         logger.info(f"[Tenant Middleware] Set tenant_id={tenant_id} for: {path}")
 
         # 调用下一个应用
@@ -100,6 +103,7 @@ class TenantASGIMiddleware:
         finally:
             # 清理 ContextVar（可选）
             set_tenant_id(None)
+            set_tenant_scope_required(False)
 
     def _should_skip_tenant(self, path: str) -> bool:
         """判断是否跳过租户验证"""

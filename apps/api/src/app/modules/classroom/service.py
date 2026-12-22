@@ -46,9 +46,9 @@ class ClassroomService:
         code = (data.code or "").strip() if data.code else ""
         auto_code = not code
         if code:
-            from app.core.tenant_context import get_tenant_id
+            from app.core.tenant_context import require_tenant_id
 
-            tenant_id = get_tenant_id()
+            tenant_id = require_tenant_id()
             if await self.repo.exists(db, filters={"tenant_id": tenant_id, "code": code}):
                 raise BusinessException("租户内教室编码已存在", code=409)
 
@@ -98,9 +98,9 @@ class ClassroomService:
         if data.code is not None:
             new_code = data.code.strip()
             if new_code != classroom.code:
-                from app.core.tenant_context import get_tenant_id
+                from app.core.tenant_context import require_tenant_id
 
-                tenant_id = get_tenant_id()
+                tenant_id = require_tenant_id()
                 if await self.repo.exists(
                     db,
                     filters={"tenant_id": tenant_id, "code": new_code},
@@ -144,19 +144,16 @@ class ClassroomService:
 
         from sqlalchemy import select
 
-        from app.core.tenant_context import get_tenant_id as _get_tenant_id
+        from app.core.tenant_context import require_tenant_id
         from app.modules.schedule.models import CourseSchedule, ScheduleStatus
 
-        tenant_id = _get_tenant_id()
+        tenant_id = require_tenant_id()
         active_schedule_query = select(CourseSchedule).where(
             CourseSchedule.classroom_id == classroom_id,
             CourseSchedule.status == ScheduleStatus.NORMAL.value,
             CourseSchedule.start_at > datetime.now(UTC),
+            CourseSchedule.tenant_id == tenant_id,
         )
-        if tenant_id:
-            active_schedule_query = active_schedule_query.where(
-                CourseSchedule.tenant_id == tenant_id,
-            )
 
         result = await db.execute(active_schedule_query.limit(1))
         if result.scalar_one_or_none():

@@ -30,14 +30,18 @@ class TeacherService:
         db: AsyncSession,
         tenant_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        """获取租户下所有活跃教师"""
+        """获取租户下所有活跃教师（T-1：租户缺失即 fail-closed）"""
+        from app.core.tenant_context import require_tenant_id
+
+        tenant_id = tenant_id or require_tenant_id()
         query = (
             select(User, TeacherProfile)
             .join(TeacherProfile, User.id == TeacherProfile.user_id)
-            .where(TeacherProfile.status == TeacherStatus.ACTIVE.value)
+            .where(
+                TeacherProfile.status == TeacherStatus.ACTIVE.value,
+                User.tenant_id == tenant_id,
+            )
         )
-        if tenant_id:
-            query = query.where(User.tenant_id == tenant_id)
 
         result = await db.execute(query)
         rows = result.all()

@@ -434,14 +434,14 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .search-icon:hover {
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 .avatar-uploader {
@@ -458,7 +458,7 @@ onMounted(() => {
   justify-content: center;
 
   &:hover {
-    border-color: #409eff;
+    border-color: var(--el-color-primary);
   }
 
   .avatar-image {
@@ -483,7 +483,7 @@ onMounted(() => {
   display: block;
   width: 100%;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 6px;
   line-height: 1.5;
 }

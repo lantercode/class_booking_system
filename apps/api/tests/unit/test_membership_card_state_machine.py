@@ -6,8 +6,8 @@
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import HTTPException
 
+from app.core.exceptions import ValidationException
 from app.modules.membership.models import CardStatus, CardType, MembershipCard
 from app.modules.membership.schemas import MembershipCardCreate
 from app.modules.membership.service import membership_card_service
@@ -172,8 +172,9 @@ async def test_issue_card_rejects_missing_applicable_course_type():
     """未指定课程类型且无产品可继承时，发卡阶段直接拒绝。"""
     data = MembershipCardCreate(student_id=1, total_credits=10, validity_days=60)
 
-    with pytest.raises(HTTPException) as exc_info:
+    with pytest.raises(ValidationException) as exc_info:
         await membership_card_service.issue_card(db=None, data=data, tenant_id=1)
 
-    assert exc_info.value.status_code == 400
-    assert "必须指定适用课程类型" in exc_info.value.detail
+    # 统一异常体系：ValidationException 的 code=400 由全局 handler 映射为 HTTP 400
+    assert exc_info.value.code == 400
+    assert "必须指定适用课程类型" in exc_info.value.msg

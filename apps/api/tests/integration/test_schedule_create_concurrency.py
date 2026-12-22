@@ -460,3 +460,118 @@ class TestLockedConflictRowNotSkipped:
                 assert await _count_window(sf, shared_data, start, end) == 1
         finally:
             await _cleanup(sf, shared_data)
+
+
+class TestBatchCreateConcurrencyA01:
+    """A-01：两个空单元素批量事务在首次冲突查询后同步，暴露空集双插。"""
+
+    async def test_a01_batch_create_same_window_only_one_succeeds(
+        self, shared_data, sf, monkeypatch
+    ):
+        start = BASE_DAY + timedelta(hours=20)
+        end = start + timedelta(hours=1)
+        test_notes = "A-01 concurrent batch reproduction"
+        window_filter = (
+            CourseSchedule.tenant_id == shared_data["tenant_id"],
+            CourseSchedule.course_id == shared_data["course_id"],
+            CourseSchedule.teacher_id == shared_data["teacher_id"],
+            CourseSchedule.classroom_id.is_(None),
+            CourseSchedule.start_at == start,
+            CourseSchedule.end_at == end,
+        )
+
+        async def read_window_rows():
+            async with sf() as session:
+                set_tenant_id(shared_data["tenant_id"])
+                result = await session.execute(
+                    select(CourseSchedule).where(*window_filter)
+                )
+                return list(result.scalars().all())
+
+        async def delete_test_rows():
+            """仅精确清理本测试标记与唯一窗口，避免 capacity 全量清理。"""
+            async with sf() as session:
+                set_tenant_id(shared_data["tenant_id"])
+                await session.execute(
+                    delete(CourseSchedule).where(
+                        *window_filter,
+                        CourseSchedule.capacity == TEST_CAPACITY,
+                        CourseSchedule.notes == test_notes,
+                    )
+                )
+                await session.commit()
+
+        await delete_test_rows()
+        try:
+            assert not await read_window_rows(), "A-01 前置条件：目标时间窗必须为空"
+
+            first_query_barrier = asyncio.Barrier(2)
+            initial_conflicts: dict[int, dict] = {}
+            original_find_conflicts = ScheduleRepository.find_conflicts
+
+            async def synchronized_find_conflicts(self, db, **kwargs):
+                # 必须先执行真实查询；屏障只控制时序，不伪造查询结果。
+                conflicts = await original_find_conflicts(self, db, **kwargs)
+                session_key = id(db)
+                if session_key not in initial_conflicts:
+                    initial_conflicts[session_key] = conflicts
+                    # 每个 Session 仅首次调用等待；未来重试直接通过。
+                    await asyncio.wait_for(first_query_barrier.wait(), timeout=5)
+                return conflicts
+
+            monkeypatch.setattr(
+                ScheduleRepository, "find_conflicts", synchronized_find_conflicts
+            )
+
+            async def create_single_item_batch():
+                async with sf() as session:
+                    set_tenant_id(shared_data["tenant_id"])
+                    payload = ScheduleCreate(
+                        course_id=shared_data["course_id"],
+                        teacher_id=shared_data["teacher_id"],
+                        classroom_id=None,
+                        start_at=start,
+                        end_at=end,
+                        capacity=TEST_CAPACITY,
+                        notes=test_notes,
+                    )
+                    return await ScheduleService().batch_create_schedules(
+                        session, [payload]
+                    )
+
+            results = await asyncio.gather(
+                create_single_item_batch(),
+                create_single_item_batch(),
+                return_exceptions=True,
+            )
+
+            # 两个 Service 会话均已退出；先读已提交结果，确保红灯包含真实 DB 状态。
+            committed_rows = await read_window_rows()
+            committed_details = [
+                (row.id, row.start_at, row.end_at) for row in committed_rows
+            ]
+
+            assert len(initial_conflicts) == 2, (
+                "必须观察到两个不同 AsyncSession 的首次冲突查询，"
+                f"实际 Session 数={len(initial_conflicts)}"
+            )
+            assert all(
+                conflicts["has_conflict"] is False
+                for conflicts in initial_conflicts.values()
+            ), f"两个首次查询都必须真实返回无冲突，实际={initial_conflicts!r}"
+
+            successes = [r for r in results if not isinstance(r, BaseException)]
+            failures = [r for r in results if isinstance(r, BaseException)]
+            assert len(successes) == 1, (
+                "A-01 批量并发创建必须恰好一个成功；"
+                f"实际成功={len(successes)}, 已提交目标窗口行数={len(committed_rows)}, "
+                f"已提交行={committed_details!r}, 调用结果={results!r}"
+            )
+            assert len(failures) == 1
+            assert isinstance(failures[0], BusinessException)
+            assert failures[0].code in {400, 409}
+            assert len(committed_rows) == 1, (
+                f"目标窗口最终只能有一条已提交排期，实际={committed_details!r}"
+            )
+        finally:
+            await delete_test_rows()

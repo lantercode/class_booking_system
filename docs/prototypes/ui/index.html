@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>舞台纸感 · 三端 UI 设计稿总览</title>
+<link rel="stylesheet" href="./stage.css" />
+<style>
+  body{background-image:
+    radial-gradient(1200px 520px at 80% -10%,rgba(201,166,107,.08),transparent 60%),
+    radial-gradient(900px 420px at 5% 100%,rgba(124,185,134,.07),transparent 62%),
+    repeating-linear-gradient(0deg,rgba(27,25,23,.014) 0 1px,transparent 1px 28px),
+    repeating-linear-gradient(90deg,rgba(27,25,23,.014) 0 1px,transparent 1px 28px);}
+  .wrap{max-width:1240px;margin:0 auto;padding:0 26px 70px}
+
+  /* 顶部 */
+  .masthead{padding:54px 0 30px;border-bottom:1px solid var(--line)}
+  .masthead .eyebrow{margin-bottom:14px}
+  .masthead h1{font-family:var(--serif);font-size:58px;line-height:1.02;letter-spacing:3px}
+  .masthead h1 em{font-style:normal;color:var(--red)}
+  .masthead .lead{font-size:14px;color:var(--ink-3);line-height:1.9;max-width:700px;margin-top:16px}
+  .masthead .meta{display:flex;gap:26px;margin-top:22px;flex-wrap:wrap}
+  .masthead .meta div{font-size:11px;color:var(--muted);font-family:var(--mono);letter-spacing:.6px}
+  .masthead .meta b{display:block;font-family:var(--serif);font-size:26px;color:var(--ink);letter-spacing:1px;margin-bottom:2px}
+
+  /* 目录 */
+  .toc{display:flex;gap:8px;flex-wrap:wrap;padding:18px 0;border-bottom:1px dashed var(--line);position:sticky;top:0;z-index:20;
+    background:rgba(248,244,237,.92);backdrop-filter:blur(8px)}
+  .toc a{font-size:12px;color:var(--ink-3);padding:7px 13px;border:1px solid var(--line-2);border-radius:9px;background:var(--card);box-shadow:var(--sh-1)}
+  .toc a:hover{border-color:#cdbda2;color:var(--red-deep);transform:translate(-1px,-1px);box-shadow:2px 2px 0 rgba(27,25,23,.08)}
+
+  section.blk{padding:44px 0 8px}
+  .blk-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+  .blk-head h2{font-family:var(--serif);font-size:30px;letter-spacing:1.6px;line-height:1.1}
+  .blk-head h2 em{font-style:normal;color:var(--red)}
+  .blk-head p{font-size:12.5px;color:var(--muted);max-width:560px;line-height:1.8}
+  .blk-no{font-family:var(--mono);font-size:10px;letter-spacing:2.4px;color:var(--muted-2)}
+
+  /* 色板 */
+  .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:10px}
+  .sw{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--card);box-shadow:var(--sh-1)}
+  .sw i{display:block;height:58px}
+  .sw div{padding:7px 9px 8px}
+  .sw b{display:block;font-size:11px;letter-spacing:.4px}
+  .sw span{font-family:var(--mono);font-size:9px;color:var(--muted-2);letter-spacing:.2px}
+
+  /* 字体 */
+  .typeset{display:grid;grid-template-columns:1.4fr 1fr;gap:13px}
+  .type-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;box-shadow:var(--sh-2)}
+  .type-card .lb{font-family:var(--mono);font-size:9.5px;letter-spacing:1.8px;color:var(--muted-2);margin-bottom:10px}
+  .type-card .t1{font-family:var(--serif);font-size:34px;letter-spacing:2px;line-height:1.15}
+  .type-card .t2{font-family:var(--serif);font-size:18px;letter-spacing:1px;margin-top:10px}
+  .type-card .t3{font-size:13px;color:var(--ink-3);margin-top:10px;line-height:1.8}
+  .type-card .t4{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;letter-spacing:.6px}
+
+  /* 组件展示 */
+  .comp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+  .comp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--sh-1)}
+  .comp .lb{font-family:var(--mono);font-size:9.5px;letter-spacing:1.6px;color:var(--muted-2);margin-bottom:11px}
+  .comp .row{flex-wrap:wrap}
+
+  /* 页面画廊 */
+  .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .shot{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:var(--sh-2);transition:.22s;display:flex;flex-direction:column;
+  }
+  .shot:hover{transform:translateY(-4px);box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .shot .frame{
+    height:230px;background:var(--paper-2);border-bottom:1px solid var(--line);overflow:hidden;position:relative;
+  }
+  .shot .frame img{width:100%;display:block}
+  .shot .frame::after{
+    content:"";position:absolute;inset:auto 0 0 0;height:44px;
+    background:linear-gradient(180deg,transparent,rgba(255,253,250,.92));
+  }
+  .shot .info{padding:12px 15px 14px;display:flex;flex-direction:column;gap:4px}
+  .shot .info .no{font-family:var(--mono);font-size:9px;letter-spacing:1.6px;color:var(--red)}
+  .shot .info b{font-family:var(--serif);font-size:15.5px;letter-spacing:1px}
+  .shot .info p{font-size:11px;color:var(--muted);line-height:1.65}
+  .shot .info .open{margin-top:6px;font-family:var(--mono);font-size:10px;color:var(--muted-2);letter-spacing:.5px}
+  .shot:hover .info .open{color:var(--red-deep)}
+
+  .group-label{display:flex;align-items:center;gap:12px;margin:26px 0 14px}
+  .group-label b{font-family:var(--serif);font-size:17px;letter-spacing:1.4px}
+  .group-label span{font-family:var(--mono);font-size:10px;color:var(--muted-2);letter-spacing:1px}
+  .group-label::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  .foot{margin-top:50px;padding-top:20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font-size:11px;color:var(--muted);font-family:var(--mono)}
+
+  @media (max-width:1120px){
+    .swatches{grid-template-columns:repeat(4,1fr)}
+    .gallery,.comp-grid{grid-template-columns:repeat(2,1fr)}
+    .typeset{grid-template-columns:1fr}
+    .masthead h1{font-size:42px}
+  }
+  @media (max-width:720px){
+    .gallery,.comp-grid{grid-template-columns:1fr}
+    .swatches{grid-template-columns:repeat(3,1fr)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">DESIGN SYSTEM · 2026 WINTER · v1</div>
+    <h1>舞台<em>纸感</em></h1>
+    <p class="lead">
+      一套为舞蹈约课 SaaS 建立的界面语言：暖砂纸作底，墨黑立骨，朱砂点睛。衬线标题像海报，等宽数字像节目单，
+      硬边投影像刚盖章的票据。三端（管理 / 教师 / 学员）共用同一套令牌与组件，只在密度与语气上分层。
+    </p>
+    <div class="meta">
+      <div><b>27</b>页面设计稿</div>
+      <div><b>3</b>端共用令牌</div>
+      <div><b>4</b>主题色阶</div>
+      <div><b>0</b>外部依赖</div>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#tokens">01 设计令牌</a>
+    <a href="#type">02 字体与排版</a>
+    <a href="#comp">03 组件库</a>
+    <a href="#admin">04 管理端 · 14 页</a>
+    <a href="#student">05 学员端 · 6 页</a>
+    <a href="#teacher">06 教师端 · 5 页</a>
+    <a href="#auth">07 登录注册 · 2 页</a>
+    <a href="./admin.html?p=dashboard">→ 从控制台开始</a>
+  </nav>
+
+  <!-- 01 令牌 -->
+  <section class="blk" id="tokens">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">01 / TOKENS</div>
+        <h2>颜色是<em>纸与印</em></h2>
+      </div>
+      <p>底色取自未漂白的纸；文字用墨分层；四种主题色分别对应四类课程，让日历与列表在没有图标的情况下也能被快速识别。</p>
+    </div>
+    <div class="swatches">
+      <div class="sw"><i style="background:#faf8f5"></i><div><b>宣纸</b><span>#FAF8F5</span></div></div>
+      <div class="sw"><i style="background:#f5f2ed"></i><div><b>纸背</b><span>#F5F2ED</span></div></div>
+      <div class="sw"><i style="background:#ffffff"></i><div><b>卡面</b><span>#FFFFFF</span></div></div>
+      <div class="sw"><i style="background:#1a1a1a"></i><div><b>墨</b><span>#1A1A1A</span></div></div>
+      <div class="sw"><i style="background:#8e8579"></i><div><b>淡墨</b><span>#8E8579</span></div></div>
+      <div class="sw"><i style="background:#c9a66b"></i><div><b>香槟金</b><span>#C9A66B</span></div></div>
+      <div class="sw"><i style="background:#7cb986"></i><div><b>成功绿</b><span>#7CB986</span></div></div>
+      <div class="sw"><i style="background:#d4a76a"></i><div><b>警告金</b><span>#D4A76A</span></div></div>
+    </div>
+    <div style="margin-top:10px" class="swatches">
+      <div class="sw"><i style="background:#d9a7b0"></i><div><b>莫兰迪粉</b><span>#D9A7B0</span></div></div>
+      <div class="sw"><i style="background:#d4847a"></i><div><b>危险红</b><span>#D4847A</span></div></div>
+      <div class="sw"><i style="background:#f7f1e6"></i><div><b>金淡</b><span>#F7F1E6</span></div></div>
+      <div class="sw"><i style="background:#eaf5ec"></i><div><b>绿淡</b><span>#EAF5EC</span></div></div>
+      <div class="sw"><i style="background:#f7efe0"></i><div><b>金淡</b><span>#F7EFE0</span></div></div>
+      <div class="sw"><i style="background:#f8edef"></i><div><b>粉淡</b><span>#F8EDEF</span></div></div>
+      <div class="sw"><i style="background:#e8e4dc"></i><div><b>纸线</b><span>#E8E4DC</span></div></div>
+      <div class="sw"><i style="background:#ddd8cf"></i><div><b>深纸线</b><span>#DDD8CF</span></div></div>
+      <div class="sw"><i style="background:#c9a66b"></i><div><b>印章</b><span>SEAL</span></div></div>
+    </div>
+  </section>
+
+  <!-- 02 字体 -->
+  <section class="blk" id="type">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">02 / TYPOGRAPHY</div>
+        <h2>标题像<em>手写海报</em>，数字像<em>节目单</em></h2>
+      </div>
+      <p>三套字体分工明确：宋体承担情绪与标题，系统无衬线承担正文与操作，等宽字体承担时间、编号、金额与度量。</p>
+    </div>
+    <div class="typeset">
+      <div class="type-card">
+        <div class="lb">SERIF · 宋体 · 标题</div>
+        <div class="t1">排期一览 · 今日概览</div>
+        <div class="t2">课程目录 / 学员档案 / 会员卡</div>
+        <div class="t3">正文使用系统无衬线，13px，行高 1.65。用于说明、表格内容与按钮文案，保证在高密度后台里依旧清晰。</div>
+        <div class="t4">MONO 09:00–11:30 · STU-0231 · ¥1,280 · 12/20</div>
+      </div>
+      <div class="type-card">
+        <div class="lb">SCALE</div>
+        <div class="kv"><span>H1 页面主标题</span><b>34px / 宋体</b></div>
+        <div class="kv"><span>H2 面板标题</span><b>16px / 宋体</b></div>
+        <div class="kv"><span>正文</span><b>13px / 无衬线</b></div>
+        <div class="kv"><span>表头 / 眉题</span><b>9.5px mono · 字距 1.4</b></div>
+        <div class="kv"><span>数字与时间</span><b>等宽 · tabular</b></div>
+        <div class="kv"><span>圆角 / 阴影</span><b>14px / 2px 2px 0</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 组件 -->
+  <section class="blk" id="comp">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">03 / COMPONENTS</div>
+        <h2>一套<em>克制的</em>零件</h2>
+      </div>
+      <p>按钮、输入、标签、表格、统计条、票根、抽屉——全部复用一个 CSS 文件，页面只做组合。没有第二套视觉语言。</p>
+    </div>
+    <div class="comp-grid">
+      <div class="comp">
+        <div class="lb">BUTTONS</div>
+        <div class="row">
+          <button class="btn btn-primary">＋ 新增排期</button>
+          <button class="btn">导出报表</button>
+          <button class="btn btn-danger">批量删除</button>
+          <button class="btn btn-teal btn-sm">开始点名</button>
+        </div>
+      </div>
+      <div class="comp">
+        <div class="lb">FIELDS</div>
+        <label class="field search-field">⌕ <input placeholder="搜索课程名称" /></label>
+        <div class="row mt10">
+          <div class="switch on"></div><span class="small muted">启用</span>
+          <div class="check on">✓</div><span class="small muted">已选</span>
+          <div class="seg sm"><button class="on">周</button><button>月</button></div>
+        </div>
+      </div>
+      <div class="comp">
+        <div class="lb">TAGS</div>
+        <div class="row">
+          <span class="tag teal">已签到</span>
+          <span class="tag gold">待上课</span>
+          <span class="tag red">已取消</span>
+          <span class="tag">已完成</span>
+          <span class="tag plum">亲子</span>
+          <span class="chip">STU-0231</span>
+        </div>
+      </div>
+      <div class="comp" style="grid-column:span 2">
+        <div class="lb">TABLE</div>
+        <table class="tbl">
+          <thead><tr><th>学员</th><th>课程</th><th>时间</th><th>剩余课时</th><th>状态</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="cell-user"><span class="avatar">林</span><div><div class="nm">林小满</div><div class="sb">STU-0231</div></div></div></td>
+              <td class="strong">基础芭蕾</td><td class="num">周三 19:00</td>
+              <td style="width:110px"><div class="progress teal"><i style="width:60%"></i></div><div class="small muted mono mt6">12 / 20</div></td>
+              <td><span class="tag teal">已签到</span></td>
+            </tr>
+            <tr>
+              <td><div class="cell-user"><span class="avatar">周</span><div><div class="nm">周芷若</div><div class="sb">STU-0198</div></div></div></td>
+              <td class="strong">爵士进阶</td><td class="num">周二 19:20</td>
+              <td style="width:110px"><div class="progress gold"><i style="width:100%"></i></div><div class="small muted mono mt6">20 / 20</div></td>
+              <td><span class="tag gold">已满</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="comp">
+        <div class="lb">TICKET / DONUT</div>
+        <div class="row" style="gap:14px">
+          <div class="donut" style="background:conic-gradient(var(--red) 0 60%,#eee6d8 60% 100%)"><b>12/20</b></div>
+          <div>
+            <div class="ticket" style="padding:10px 12px">
+              <div class="tt" style="font-size:13px">10 次卡</div>
+              <div class="tnum" style="font-size:22px">8 <span class="small" style="font-family:var(--sans);color:var(--muted)">次剩余</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 管理端 -->
+  <section class="blk" id="admin">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">04 / ADMIN</div>
+        <h2>管理端 · <em>14 页</em></h2>
+      </div>
+      <p>深墨侧栏 + 纸面内容区。高密度但不拥挤：统计条打头，面板分块，表格窄行距，操作靠右。</p>
+    </div>
+    <div class="group-label"><b>教务主线</b><span>SCHEDULING</span></div>
+    <div class="gallery">
+      <a class="shot" href="./admin.html?p=dashboard">
+        <div class="frame"><img src="./shots/admin-dashboard.png" alt="控制台" /></div>
+        <div class="info"><div class="no">01</div><b>控制台</b><p>4 张核心指标 + 本周预约走势 + 最近预约 + 今日课程时间轴 + 待处理</p><div class="open">admin.html?p=dashboard →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=courses">
+        <div class="frame"><img src="./shots/admin-courses.png" alt="课程管理" /></div>
+        <div class="info"><div class="no">02</div><b>课程管理</b><p>分类侧栏 + 课程卡片网格，封面用渐变+汉字，难度与时长做成角标</p><div class="open">admin.html?p=courses →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=schedules">
+        <div class="frame"><img src="./shots/admin-schedules.png" alt="排期管理" /></div>
+        <div class="info"><div class="no">03</div><b>排期管理</b><p>周历排课：按课程分色、满员印章、冲突双栏、午休带，一眼看完一周</p><div class="open">admin.html?p=schedules →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=classrooms">
+        <div class="frame"><img src="./shots/admin-classrooms.png" alt="教室管理" /></div>
+        <div class="info"><div class="no">04</div><b>教室管理</b><p>教室卡片：封面、编码、位置、设备 chips、本周占用率</p><div class="open">admin.html?p=classrooms →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=bookings">
+        <div class="frame"><img src="./shots/admin-bookings.png" alt="预约管理" /></div>
+        <div class="info"><div class="no">05</div><b>预约管理</b><p>多维筛选 + 状态标签 + 会员卡与来源列，取消原因保留可追溯</p><div class="open">admin.html?p=bookings →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=roll-call">
+        <div class="frame"><img src="./shots/admin-roll-call.png" alt="签到点名" /></div>
+        <div class="info"><div class="no">06</div><b>签到点名</b><p>应到/实到/迟到一屏可见，学员格子点一下即签到，按钮加大</p><div class="open">admin.html?p=roll-call →</div></div>
+      </a>
+    </div>
+
+    <div class="group-label"><b>人员与权限</b><span>PEOPLE</span></div>
+    <div class="gallery">
+      <a class="shot" href="./admin.html?p=students">
+        <div class="frame"><img src="./shots/admin-students.png" alt="学员管理" /></div>
+        <div class="info"><div class="no">07</div><b>学员管理</b><p>学员档案表：剩余课时用进度条 + 数字双读，状态与加入时间同列</p><div class="open">admin.html?p=students →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=teachers">
+        <div class="frame"><img src="./shots/admin-teachers.png" alt="教师管理" /></div>
+        <div class="info"><div class="no">08</div><b>教师管理</b><p>卡片/表格双视图，教师卡突出头像、擅长方向与本周课次</p><div class="open">admin.html?p=teachers →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=users">
+        <div class="frame"><img src="./shots/admin-users.png" alt="用户管理" /></div>
+        <div class="info"><div class="no">09</div><b>用户管理</b><p>账号维度：角色多标签并列、微信绑定状态、重置密码与禁用</p><div class="open">admin.html?p=users →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=roles">
+        <div class="frame"><img src="./shots/admin-roles.png" alt="角色权限" /></div>
+        <div class="info"><div class="no">10</div><b>角色权限</b><p>左角色右权限矩阵，资源 × 增删改查，勾选即授权</p><div class="open">admin.html?p=roles →</div></div>
+      </a>
+    </div>
+
+    <div class="group-label"><b>经营与设置</b><span>BUSINESS</span></div>
+    <div class="gallery">
+      <a class="shot" href="./admin.html?p=card-types">
+        <div class="frame"><img src="./shots/admin-card-types.png" alt="卡产品管理" /></div>
+        <div class="info"><div class="no">11</div><b>卡产品管理</b><p>价格用衬线大字，次数与有效期并列，启用状态直接是开关</p><div class="open">admin.html?p=card-types →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=membership">
+        <div class="frame"><img src="./shots/admin-membership.png" alt="会员卡管理" /></div>
+        <div class="info"><div class="no">12</div><b>会员卡管理</b><p>卡号、次数三连、冻结信息同表；抽屉内看流水与冻结原因</p><div class="open">admin.html?p=membership →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=home-config">
+        <div class="frame"><img src="./shots/admin-home-config.png" alt="小程序首页" /></div>
+        <div class="info"><div class="no">13</div><b>小程序首页装修</b><p>模块列表 + 编辑区 + 真机预览三栏，改动即时反映在手机上</p><div class="open">admin.html?p=home-config →</div></div>
+      </a>
+      <a class="shot" href="./admin.html?p=tenant">
+        <div class="frame"><img src="./shots/admin-tenant.png" alt="机构设置" /></div>
+        <div class="info"><div class="no">14</div><b>机构设置</b><p>基本信息 / 预约规则 / 高级三项分组，底部吸底保存条</p><div class="open">admin.html?p=tenant →</div></div>
+      </a>
+    </div>
+  </section>
+
+  <!-- 05 学员端 -->
+  <section class="blk" id="student">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">05 / STUDENT</div>
+        <h2>学员端 · <em>6 页</em></h2>
+      </div>
+      <p>顶部导航 + 通栏海报 + 大图卡。比起后台，更强调「选课这件事本身很好看」：大字号、大封面、票根式预约卡。</p>
+    </div>
+    <div class="gallery">
+      <a class="shot" href="./student.html?p=courses">
+        <div class="frame"><img src="./shots/student-courses.png" alt="课程" /></div>
+        <div class="info"><div class="no">01</div><b>课程</b><p>冬季新课通栏 + 分类 chips + 三列大卡片，封面用衬线汉字做主视觉</p><div class="open">student.html?p=courses →</div></div>
+      </a>
+      <a class="shot" href="./student.html?p=course-detail">
+        <div class="frame"><img src="./shots/student-course-detail.png" alt="课程详情" /></div>
+        <div class="info"><div class="no">02</div><b>课程详情</b><p>大封面 + 课程信息 + 教师 + 近期排期；右侧吸顶预约卡带名额进度</p><div class="open">student.html?p=course-detail →</div></div>
+      </a>
+      <a class="shot" href="./student.html?p=schedule">
+        <div class="frame"><img src="./shots/student-schedule.png" alt="约课" /></div>
+        <div class="info"><div class="no">03</div><b>约课</b><p>7 天日期条 + 上午/下午/晚上分组，剩余名额与满员状态一眼可辨</p><div class="open">student.html?p=schedule →</div></div>
+      </a>
+      <a class="shot" href="./student.html?p=my-bookings">
+        <div class="frame"><img src="./shots/student-my-bookings.png" alt="我的预约" /></div>
+        <div class="info"><div class="no">04</div><b>我的预约</b><p>票根式预约卡：朱砂竖条 + 虚线撕口 + 签到码，状态用色区分</p><div class="open">student.html?p=my-bookings →</div></div>
+      </a>
+      <a class="shot" href="./student.html?p=membership">
+        <div class="frame"><img src="./shots/student-membership.png" alt="我的课卡" /></div>
+        <div class="info"><div class="no">05</div><b>我的课卡</b><p>三段票根对应在售/临期/过期，剩余次数用大号衬线数字</p><div class="open">student.html?p=membership →</div></div>
+      </a>
+      <a class="shot" href="./student.html?p=profile">
+        <div class="frame"><img src="./shots/student-profile.png" alt="个人中心" /></div>
+        <div class="info"><div class="no">06</div><b>个人中心</b><p>左侧身份卡 + 右侧资料、通知、安全三组设置</p><div class="open">student.html?p=profile →</div></div>
+      </a>
+    </div>
+  </section>
+
+  <!-- 06 教师端 -->
+  <section class="blk" id="teacher">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">06 / TEACHER</div>
+        <h2>教师端 · <em>5 页</em></h2>
+      </div>
+      <p>随身工作台：字号与点击区整体放大，「下一节课」永远在最上方，点名一步进入。</p>
+    </div>
+    <div class="gallery">
+      <a class="shot" href="./teacher.html?p=schedule">
+        <div class="frame"><img src="./shots/teacher-schedule.png" alt="我的课表" /></div>
+        <div class="info"><div class="no">01</div><b>我的课表</b><p>下一节课大卡 + 今日时间轴（已结束/进行中/待开始）+ 本周概览</p><div class="open">teacher.html?p=schedule →</div></div>
+      </a>
+      <a class="shot" href="./teacher.html?p=courses">
+        <div class="frame"><img src="./shots/teacher-courses.png" alt="我的课程" /></div>
+        <div class="info"><div class="no">02</div><b>我的课程</b><p>课程卡展示累计学员与本周课次，上架/下架状态直接可读</p><div class="open">teacher.html?p=courses →</div></div>
+      </a>
+      <a class="shot" href="./teacher.html?p=course-create">
+        <div class="frame"><img src="./shots/teacher-course-create.png" alt="新建课程" /></div>
+        <div class="info"><div class="no">03</div><b>新建课程</b><p>左表单右实时预览，难度与时长用分段控件，底部吸底提交</p><div class="open">teacher.html?p=course-create →</div></div>
+      </a>
+      <a class="shot" href="./teacher.html?p=students">
+        <div class="frame"><img src="./shots/teacher-students.png" alt="我的学员" /></div>
+        <div class="info"><div class="no">04</div><b>我的学员</b><p>学员表带剩余课时进度与最近到课，可筛活跃/流失</p><div class="open">teacher.html?p=students →</div></div>
+      </a>
+      <a class="shot" href="./teacher.html?p=profile">
+        <div class="frame"><img src="./shots/teacher-profile.png" alt="个人资料" /></div>
+        <div class="info"><div class="no">05</div><b>个人资料</b><p>身份卡 + 基本资料 + 擅长舞种 + 授课偏好开关</p><div class="open">teacher.html?p=profile →</div></div>
+      </a>
+    </div>
+  </section>
+
+  <!-- 07 登录 -->
+  <section class="blk" id="auth">
+    <div class="blk-head">
+      <div>
+        <div class="blk-no">07 / AUTH</div>
+        <h2>登录注册 · <em>2 页</em></h2>
+      </div>
+      <p>三端共用一套登录页：左侧深墨品牌区立情绪，右侧极简表单；角色用分段控件切换，管理员多一个机构字段。</p>
+    </div>
+    <div class="gallery" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <a class="shot" href="./auth.html?p=login">
+        <div class="frame"><img src="./shots/auth-login.png" alt="登录" /></div>
+        <div class="info"><div class="no">01</div><b>登录</b><p>46% 深墨品牌区 + 朱砂印章水印，右侧角色 tab 与表单</p><div class="open">auth.html?p=login →</div></div>
+      </a>
+      <a class="shot" href="./auth.html?p=register">
+        <div class="frame"><img src="./shots/auth-register.png" alt="注册" /></div>
+        <div class="info"><div class="no">02</div><b>注册</b><p>机构名称/手机号/验证码/密码，含条款勾选与错误态示例</p><div class="open">auth.html?p=register →</div></div>
+      </a>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span>舞台纸感 v1 · 27 页 · 单一 CSS · 零依赖</span>
+    <span>docs/prototypes/ui/ · admin.html · teacher.html · student.html · auth.html</span>
+  </div>
+</div>
+<script src="./stage.js"></script>
+</body>
+</html>

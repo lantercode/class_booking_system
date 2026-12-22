@@ -190,9 +190,9 @@ class UserService:
         role_ids_to_assign = list(data.role_ids) if data.role_ids else []
         assigned_role_codes = []
         if data.role_codes:
-            from app.core.tenant_context import get_tenant_id
+            from app.core.tenant_context import require_tenant_id
 
-            tenant_id = get_tenant_id()
+            tenant_id = require_tenant_id()
             for code in data.role_codes:
                 role = await AuthRepository.get_role_by_code(db, code, tenant_id)
                 if role:
@@ -484,19 +484,16 @@ class UserService:
 
         # 检查教师是否有未完成的排课
 
-        from app.core.tenant_context import get_tenant_id as _get_tenant_id
+        from app.core.tenant_context import require_tenant_id
         from app.modules.schedule.models import CourseSchedule, ScheduleStatus
 
-        tenant_id = _get_tenant_id()
+        tenant_id = require_tenant_id()
         active_schedule_query = select(CourseSchedule).where(
             CourseSchedule.teacher_id == user_id,
             CourseSchedule.status == ScheduleStatus.NORMAL.value,
             CourseSchedule.start_at > datetime.now(UTC),
+            CourseSchedule.tenant_id == tenant_id,
         )
-        if tenant_id:
-            active_schedule_query = active_schedule_query.where(
-                CourseSchedule.tenant_id == tenant_id,
-            )
 
         result = await db.execute(active_schedule_query.limit(1))
         if result.scalar_one_or_none():

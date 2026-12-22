@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.rbac import require_roles
 from app.core.response import success
-from app.core.tenant_context import get_tenant_id
+from app.core.tenant_context import require_tenant_id
 from app.deps.auth import get_current_user, get_optional_user
 from app.modules.teacher.service import TeacherService
 
@@ -31,8 +31,8 @@ async def list_teachers(
     current_user: dict | None = Depends(get_optional_user),
 ):
     """获取当前租户下的教师列表"""
-    # 优先从 ContextVar 获取 tenant_id（由中间件设置）
-    tenant_id = get_tenant_id()
+    # 租户上下文由中间件/认证依赖注入；缺失即 fail-closed（T-1）
+    tenant_id = require_tenant_id()
     result = await teacher_service.get_teachers_by_tenant(db, tenant_id)
     return success(data=result)
 

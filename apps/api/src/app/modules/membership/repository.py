@@ -52,12 +52,11 @@ class MembershipCardProductRepository(TenantAwareRepository[MembershipCardProduc
             base_query = base_query.where(MembershipCardProduct.card_type == card_type)
             count_query = count_query.where(MembershipCardProduct.card_type == card_type)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(MembershipCardProduct.tenant_id == tenant_id)
-            count_query = count_query.where(MembershipCardProduct.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(MembershipCardProduct.tenant_id == tenant_id)
+        count_query = count_query.where(MembershipCardProduct.tenant_id == tenant_id)
 
         base_query = base_query.order_by(MembershipCardProduct.sort_order.asc())
 
@@ -89,12 +88,11 @@ class MembershipCardProductRepository(TenantAwareRepository[MembershipCardProduc
             .where(MembershipCardProduct.deleted_at.isnot(None))
         )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(MembershipCardProduct.tenant_id == tenant_id)
-            count_query = count_query.where(MembershipCardProduct.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(MembershipCardProduct.tenant_id == tenant_id)
+        count_query = count_query.where(MembershipCardProduct.tenant_id == tenant_id)
 
         base_query = base_query.order_by(MembershipCardProduct.deleted_at.desc())
 
@@ -427,12 +425,11 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
                 )
             )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(MembershipCard.tenant_id == tenant_id)
-            count_query = count_query.where(MembershipCard.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(MembershipCard.tenant_id == tenant_id)
+        count_query = count_query.where(MembershipCard.tenant_id == tenant_id)
 
         base_query = base_query.order_by(MembershipCard.created_at.desc())
 
@@ -472,7 +469,7 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
         before_date: datetime,
     ) -> list[MembershipCard]:
         """获取即将过期的会员卡"""
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = select(MembershipCard).where(
             MembershipCard.expire_at <= before_date,
@@ -480,9 +477,8 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
             MembershipCard.expire_at.isnot(None),
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(MembershipCard.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(MembershipCard.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return list(result.scalars().all())
@@ -495,8 +491,13 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
         before: datetime,
         credits_threshold: int,
         limit: int = 200,
+        student_ids: list[int] | None = None,
     ) -> list[dict]:
-        """查询「N 天内到期」或「剩余课时不足」的 ACTIVE 卡（只读，供预警使用）。"""
+        """查询「N 天内到期」或「剩余课时不足」的 ACTIVE 卡（只读，供预警使用）。
+
+        ``student_ids`` 非 None 时按学员范围收敛（教师只看本人可管理学员）；
+        空列表由 Service 层提前返回，不会走到这里拼 ``IN ()``。
+        """
         from app.modules.user.models import User
 
         remaining = MembershipCard.total_credits - MembershipCard.used_credits
@@ -529,9 +530,11 @@ class MembershipCardRepository(TenantAwareRepository[MembershipCard]):
                     & (remaining <= credits_threshold),
                 ),
             )
-            .order_by(MembershipCard.expire_at.asc().nulls_last())
-            .limit(limit)
         )
+        if student_ids is not None:
+            query = query.where(MembershipCard.student_id.in_(student_ids))
+
+        query = query.order_by(MembershipCard.expire_at.asc().nulls_last()).limit(limit)
 
         rows = (await db.execute(query)).all()
         return [
@@ -563,15 +566,14 @@ class MembershipCardTransactionRepository(TenantAwareRepository[MembershipCardTr
         idempotency_key: str,
     ) -> MembershipCardTransaction | None:
         """通过幂等键查找流水"""
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = select(MembershipCardTransaction).where(
             MembershipCardTransaction.idempotency_key == idempotency_key,
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(MembershipCardTransaction.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(MembershipCardTransaction.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -607,12 +609,11 @@ class MembershipCardTransactionRepository(TenantAwareRepository[MembershipCardTr
                 MembershipCardTransaction.operation_type == operation_type
             )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(MembershipCardTransaction.tenant_id == tenant_id)
-            count_query = count_query.where(MembershipCardTransaction.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(MembershipCardTransaction.tenant_id == tenant_id)
+        count_query = count_query.where(MembershipCardTransaction.tenant_id == tenant_id)
 
         base_query = base_query.order_by(MembershipCardTransaction.created_at.desc())
 
@@ -649,12 +650,11 @@ class MembershipCardFreezeRepository(TenantAwareRepository[MembershipCardFreeze]
             base_query = base_query.where(MembershipCardFreeze.card_id == card_id)
             count_query = count_query.where(MembershipCardFreeze.card_id == card_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(MembershipCardFreeze.tenant_id == tenant_id)
-            count_query = count_query.where(MembershipCardFreeze.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(MembershipCardFreeze.tenant_id == tenant_id)
+        count_query = count_query.where(MembershipCardFreeze.tenant_id == tenant_id)
 
         base_query = base_query.order_by(MembershipCardFreeze.created_at.desc())
 

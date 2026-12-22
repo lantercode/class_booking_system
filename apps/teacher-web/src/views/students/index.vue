@@ -204,7 +204,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .students-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -225,17 +225,17 @@ onMounted(() => {
   .header-title {
     font-size: 17px;
     font-weight: 700;
-    color: #1a1a2e;
+    color: #1a1a1a;
   }
 }
 
 .info-card {
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: var(--el-color-primary);
   margin: 16px;
   border-radius: 16px;
   padding: 20px;
   color: #fff;
-  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.25);
+  box-shadow: 4px 4px 0 rgba(26,26,26,.06);
 
   .info-row {
     display: flex;
@@ -253,11 +253,11 @@ onMounted(() => {
 .stats-bar {
   display: flex;
   justify-content: space-around;
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 12px;
   border-radius: 16px;
   padding: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 
   .stat-item {
     display: flex;
@@ -268,25 +268,25 @@ onMounted(() => {
     .stat-num {
       font-size: 24px;
       font-weight: 700;
-      color: #667eea;
+      color: var(--el-color-primary);
 
-      &.attended { color: #67c23a; }
-      &.absent { color: #e6a23c; }
+      &.attended { color: var(--el-color-success); }
+      &.absent { color: var(--el-color-warning); }
     }
 
     .stat-label {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
     }
   }
 }
 
 .students-list {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px 16px;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 
   .state-wrapper {
     padding: 40px 0;
@@ -301,7 +301,7 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: 14px 16px;
-    border-bottom: 1px solid #f5f5f5;
+    border-bottom: 1px solid var(--line);
 
     &:last-child {
       border-bottom: none;
@@ -321,12 +321,12 @@ onMounted(() => {
       .student-name {
         font-size: 15px;
         font-weight: 600;
-        color: #1a1a2e;
+        color: #1a1a1a;
       }
 
       .student-phone {
         font-size: 12px;
-        color: #c0c4cc;
+        color: #8e8579;
       }
     }
 

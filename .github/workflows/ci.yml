@@ -71,22 +71,20 @@ jobs:
       # T7.3.1: integration 测试入 CI。
       # 种子数据由 tests/conftest.py 的 session 级 fixture 自建（租户/角色/权限/用户），
       # schema 依赖上一步 alembic upgrade head。
-      # 以下为已知存量失败，按技术债逐条排除，修复后移除对应条目：
+      # 已知存量排除项：
       #   D-F7.3-1: test_admin_user_real.py —— 依赖运行中服务与特定数据
-      #   D-F7.3-3: test_user_api.py::TestUserCRUD::test_create_user_success —— 1 个失败（405）
-      #   （D-F7.3-2 租户隔离事件循环、D-F7.3-4 归属用例 403 已修复，2026-11-21 恢复执行）
-      #   D-F7.3-5: 以下 2 项是「migration 回归」断言，依赖 dev 库预存量业务数据
-      #             （bookings/membership_cards 非空），CI 空库必然失败，
-      #             需改造为测试内自建数据后方可恢复：
-      #             - test_booking_fk_membership_card.py::...::test_migration_cleanup_clears_orphan_and_readds_fk
-      #             - test_status_check_constraints.py::TestExistingDataIntact（整类）
+      # E-3（2026-12-20）：以下 3 项"测试自身隔离/数据依赖"问题已修复，恢复执行
+      #   - test_user_api.py::TestUserCRUD::test_create_user_success
+      #     原失败 405：路由为 POST /api/v1/users/（带尾斜杠，redirect_slashes 关闭），
+      #     用例请求无尾斜杠路径命中 GET 列表路由；且 register 账号只有 student 角色，
+      #     路径修好后仍会 403。改为 super_admin 登录 + 正确路径，并严格断言 201。
+      #   - test_booking_fk_membership_card.py::TestBookingFkMigrationLogic::test_migration_cleanup_clears_orphan_and_readds_fk
+      #     原依赖 dev 库存量 booking；改为测试内自建排期 + 预约。
+      #   - test_status_check_constraints.py::TestExistingDataIntact
+      #     原依赖非空存量表；改为测试内自建合法行后断言越界计数为 0。
       - name: Integration Test (Pytest)
         run: >
           uv run pytest tests/integration --tb=short -q
-          --ignore=tests/integration/test_admin_user_real.py
-          --deselect tests/integration/test_user_api.py::TestUserCRUD::test_create_user_success
-          --deselect tests/integration/test_booking_fk_membership_card.py::TestBookingFkMigrationLogic::test_migration_cleanup_clears_orphan_and_readds_fk
-          --deselect tests/integration/test_status_check_constraints.py::TestExistingDataIntact
         env:
           DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test
           REDIS_URL: redis://localhost:6379/0

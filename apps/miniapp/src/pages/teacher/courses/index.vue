@@ -47,9 +47,12 @@
       >
         <view class="course-cover">
           <image v-if="course.cover_url" :src="course.cover_url" mode="aspectFill" class="cover-image" />
-          <view v-else class="cover-placeholder">
-            <text class="placeholder-icon">🎭</text>
-          </view>
+          <image
+            v-else
+            src="/static/images/ballet-course-default.webp"
+            mode="aspectFit"
+            class="cover-image"
+          />
           <view class="course-status" :class="course.status === 1 ? 'active' : 'inactive'">
             <text>{{ course.status === 1 ? '上架中' : '已下架' }}</text>
           </view>

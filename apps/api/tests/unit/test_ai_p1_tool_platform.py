@@ -75,12 +75,22 @@ async def _call_with_context(tool_name: str, arguments: dict, ctx: ToolContext):
         return await execute_tool(tool_name, arguments)
 
 
-def _patch_runtime(monkeypatch, *, user_service=_FakeUserService, roles=("student",)):
+def _patch_runtime(
+    monkeypatch,
+    *,
+    user_service=_FakeUserService,
+    roles=("student",),
+    permissions=("booking:view",),
+):
     async def fake_roles(db, user_id=None, tenant_id=None):
         return set(roles)
 
+    async def fake_permissions(db, redis_client=None, user_id=None, tenant_id=None):
+        return list(permissions)
+
     monkeypatch.setattr(mcp_server, "SessionLocal", lambda: _FakeSessionCtx())
     monkeypatch.setattr(mcp_server, "get_user_role_codes", fake_roles)
+    monkeypatch.setattr(mcp_server, "get_user_permissions", fake_permissions)
     monkeypatch.setattr(mcp_server, "UserService", user_service)
     monkeypatch.setattr(mcp_server, "MembershipCardService", _FakeMembershipService)
     monkeypatch.setattr(mcp_server, "ScheduleService", _FakeScheduleService)
@@ -143,14 +153,14 @@ async def test_tenant_membership_denied(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_authorization_denied(monkeypatch):
-    """非学员角色调用余额查询 → 403。"""
-    _patch_runtime(monkeypatch, roles=("teacher",))
+    """A-4：授权改为 RBAC 权限码 —— 无任何所需权限码 → 403。"""
+    _patch_runtime(monkeypatch, roles=("teacher",), permissions=())
     outcome = await _call_with_context(
-        "get_my_balance", {}, ToolContext(user_id=1, tenant_id=1)
+        "query_expiring_cards", {}, ToolContext(user_id=1, tenant_id=1)
     )
     assert outcome.kind == "business_error"
     assert outcome.code == 403
-    assert "学员" in outcome.text
+    assert "权限" in outcome.text
 
 
 @pytest.mark.asyncio
@@ -344,11 +354,21 @@ def test_tool_specs_cover_all_registered_tools():
         "create_booking",
         "cancel_booking",
         "query_expiring_cards",
+        "get_schedule_detail",
+        "get_booking_policy",
+        "get_my_card_transactions",
+        "recommend_card_for_schedule",
+        "reschedule_booking",
+        "manage_my_card",
     }
     assert names == set(TOOL_SPECS)
     assert TOOL_SPECS["create_booking"].is_write is True
+    assert TOOL_SPECS["reschedule_booking"].is_write is True
+    assert TOOL_SPECS["manage_my_card"].is_write is True
     assert TOOL_SPECS["query_courses"].is_write is False
     assert TOOL_SPECS["query_expiring_cards"].is_write is False
+    assert TOOL_SPECS["get_schedule_detail"].is_write is False
+    assert TOOL_SPECS["recommend_card_for_schedule"].is_write is False
 
 
 def test_tool_outcome_kind():

@@ -159,7 +159,7 @@ async def test_trace_log_on_business_error(caplog, monkeypatch):
         raise BusinessException("该时段已约满", code=400)
 
     # Runtime 已改为通过统一入口 execute_tool 调用，Tool 实现由 mcp_server 注册表解析
-    monkeypatch.setattr("app.ai.mcp_server.query_courses", fake_query_courses)
+    monkeypatch.setattr("app.ai.mcp_server.query_courses_impl", fake_query_courses)
 
     agent = AgentRuntime(redis_client=FakeRedis(), user_id=5, tenant_id=2)
     response = await agent.chat("查一下瑜伽课程", session_id="trace-business-error")
@@ -183,7 +183,7 @@ async def test_trace_log_on_system_error(caplog, monkeypatch):
         raise RuntimeError("internal failure")
 
     # Runtime 已改为通过统一入口 execute_tool 调用，Tool 实现由 mcp_server 注册表解析
-    monkeypatch.setattr("app.ai.mcp_server.query_courses", fake_query_courses)
+    monkeypatch.setattr("app.ai.mcp_server.query_courses_impl", fake_query_courses)
 
     agent = AgentRuntime(redis_client=FakeRedis(), user_id=5, tenant_id=2)
     response = await agent.chat("查一下芭蕾课程", session_id="trace-system-error")

@@ -65,7 +65,7 @@
               {{ getCourseTypeName(row.applicable_course_type_code) }}
             </el-tag>
           </template>
-          <span v-else style="color: #909399">不限</span>
+          <span v-else style="color: #8e8579">不限</span>
         </template>
       </el-table-column>
       <el-table-column prop="status" label="状态" width="80">
@@ -157,7 +157,7 @@
               :disabled="type.status !== 1"
             />
           </el-select>
-          <div style="margin-top: 4px; color: #909399; font-size: 12px">
+          <div style="margin-top: 4px; color: #8e8579; font-size: 12px">
             必填项：选择后学员只能预约该课程类型的课程，请根据产品定位选择
           </div>
         </el-form-item>
@@ -187,7 +187,7 @@
             {{ row.name }}（{{ getCardTypeText(row.card_type) }}）
           </li>
         </ul>
-        <p style="margin-top: 12px; color: #f56c6c; font-size: 13px">
+        <p style="margin-top: 12px; color: var(--el-color-danger); font-size: 13px">
           注意：只有已下架的卡类型才能删除，删除后将移入回收站。
         </p>
       </div>
@@ -482,8 +482,8 @@ onMounted(() => {
 <style scoped>
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 </style>

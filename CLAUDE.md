@@ -126,7 +126,7 @@ docs/             # 架构/业务/交付文档
 
 1. **分层铁律**（来自 `architecture/layering.md`）：`Router→Service→Repository→DB`；AI/MCP 只能接 Service；禁止任何跨层捷径（Router→DB、MCP→Repo、前端→DB）。
 2. **契约先行**：改接口先改后端 Pydantic/OpenAPI，再 `pnpm gen:types`，前后端同批交付；破坏性变更需评估 4 端（admin/student/teacher/miniapp）影响。
-3. **事务与并发**：多写共享一个 `AsyncSession`，`create(..., auto_commit=False)`，Service 统一 commit；抢名额 `FOR UPDATE SKIP LOCKED`，取消/冻结 `FOR UPDATE`+状态重检；多表锁顺序固定 `booking→schedule→card`。
+3. **事务与并发**：多写共享一个 `AsyncSession`，`create(..., auto_commit=False)`，Service 统一 commit；单行计数器（名额递增）用阻塞 `FOR UPDATE` + `lock_timeout`，取消/冻结 `FOR UPDATE`+状态重检；`SKIP LOCKED` 仅限多行抢任务（job_queue claim）；多表锁顺序固定 `booking→schedule→card`。
 4. **租户**：租户数据 Repository 继承 `TenantAwareRepository`；`tenant_id` 取自信任 ContextVar；定时任务/Worker 内手动按租户 `set_tenant_id`。
 5. **安全**：写/管端点显式 `@require_permissions`；MCP Tool 四关校验；不回显 traceback/SQL/密钥；AI 写操作保留用户确认。
 6. **风险分级**（`agent/orchestration.md` 附录 A）：开工即声明 L1-L4；L3/L4 走完整产物与专业角色。
@@ -179,4 +179,4 @@ docs/             # 架构/业务/交付文档
 ## 10. 已知问题与未完成业务
 
 1. **`payment` / `order` 模块未完成**：`order/models.py` 有完整模型（含 3 个索引）但无 service/repository/router；`payment/models.py` + `payment/service.py` 仅实现 `handle_payment_callback` 回调处理。两者均未在 `main.py` 挂载 router，完整订单→支付→发卡链路未实现。属于未完成业务，非 bug。
-2. **已知技术债**：`PERMISSION_CHECK_BYPASS`、`SKIP_TENANT_PATHS` 含 `/api/v1/courses`、`ai/rag/retriever.py` 为 stub —— 新代码一律按「这些开关不存在」的标准编写。详细债务清单与治理建议见根目录 `project_rules.md`（黑名单检查已核实为 ✅ 已修复）。
+2. **已知技术债**：`ai/rag/retriever.py` 为 stub（返回硬编码课程介绍，禁作真实检索/业务数据源）；`ai/tools/` 为历史残留（注册统一在 `ai/mcp_server.py`）；`student-web/src/mock/*` 无引用。`PERMISSION_CHECK_BYPASS` 默认已为 `False`、`SKIP_TENANT_PATHS` 已移除 `/api/v1/courses` 通配（T-1 修复）——但仍按「这些开关不存在」的标准编写新代码。完整清单见根目录 `project_rules.md`。

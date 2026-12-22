@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>教师端 · 全部页面设计稿（舞台纸感）</title>
+<link rel="stylesheet" href="./stage.css" />
+<style>
+  /* ================================================================
+     教师端页面级样式
+     定位：随身工作台 —— 字号偏大、操作区偏大、信息更聚焦
+     ================================================================ */
+  body[data-app="teacher"]{font-size:13.5px}
+  body[data-app="teacher"] .content{padding:20px 24px 30px;gap:15px}
+  body[data-app="teacher"] .side{width:184px;flex:0 0 184px}
+  body[data-app="teacher"] .nav-item{padding:9px 12px;font-size:13px}
+  body[data-app="teacher"] .btn{height:36px;font-size:13px;padding:0 15px}
+  body[data-app="teacher"] .btn-lg{height:47px;font-size:14px;border-radius:12px;padding:0 18px;justify-content:center}
+  body[data-app="teacher"] .field{height:38px;font-size:13px}
+  body[data-app="teacher"] .input{height:40px;font-size:13px}
+  body[data-app="teacher"] .seg button{padding:8px 16px;font-size:13px}
+  body[data-app="teacher"] .stat .v{font-size:32px}
+  body[data-app="teacher"] .tbl{font-size:13px}
+  body[data-app="teacher"] .tbl tbody td{padding:13px 14px}
+  body[data-app="teacher"] .panel-title{font-size:17px}
+
+  /* —— 下一节课大卡 —— */
+  .next-card{
+    position:relative;display:grid;grid-template-columns:172px minmax(0,1fr) 158px;
+    gap:22px;align-items:center;padding:20px 24px 20px 26px;border-radius:20px;
+    border:1px solid var(--line-2);box-shadow:var(--sh-3);overflow:hidden;
+    background:
+      radial-gradient(520px 220px at 88% -30%,rgba(201,166,107,.16),transparent 62%),
+      var(--card);
+  }
+  .next-card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:5px;
+    background:var(--red);
+  }
+  .next-card::after{
+    content:"";position:absolute;right:-42px;top:-52px;width:150px;height:150px;border-radius:50%;
+    border:1px dashed var(--red-line);opacity:.55;pointer-events:none;
+  }
+  .nc-lbl{font-family:var(--mono);font-size:10px;letter-spacing:2.2px;color:var(--red);display:flex;align-items:center;gap:7px}
+  .nc-lbl::before{content:"";width:18px;height:1px;background:var(--red);opacity:.55}
+  .nc-hh{
+    font-family:var(--serif);font-size:34px;font-weight:700;line-height:1.05;letter-spacing:1.5px;
+    font-variant-numeric:tabular-nums;margin-top:6px;
+  }
+  .nc-rg{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:6px;letter-spacing:.2px}
+  .nc-name{font-family:var(--serif);font-size:23px;font-weight:700;letter-spacing:1.2px;margin-top:9px;line-height:1.25}
+  .nc-meta{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .nc-cap{display:flex;align-items:center;gap:11px;margin-top:13px;max-width:420px}
+  .nc-cap .bar{flex:1;height:9px;border-radius:5px;background:var(--paper-3);overflow:hidden;border:1px solid var(--line)}
+  .nc-cap .bar i{display:block;height:100%;border-radius:4px;background:var(--red)}
+  .nc-cap .n{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);white-space:nowrap}
+  .nc-cap .n b{font-size:14px;color:var(--red-deep)}
+  .nc-act{display:flex;flex-direction:column;gap:9px;position:relative;z-index:1}
+
+  /* —— 今日时间轴 —— */
+  .day-list{display:flex;flex-direction:column;gap:9px;padding:14px 15px}
+  .tl-item{
+    position:relative;display:grid;grid-template-columns:66px minmax(0,1fr);gap:15px;
+    padding:12px 14px 12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);
+    transition:.18s;
+  }
+  .tl-item:hover{box-shadow:var(--sh-1);border-color:#d6c6ab}
+  .tl-item .tm{font-family:var(--mono);text-align:right;padding-top:2px}
+  .tl-item .tm b{display:block;font-size:14px;color:var(--ink);font-weight:600;letter-spacing:-.2px}
+  .tl-item .tm span{font-size:10px;color:var(--muted-2)}
+  .tl-item .nm{font-size:13.5px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tl-item .sb{font-size:11px;color:var(--muted);margin-top:4px}
+  .tl-item .ft{display:flex;align-items:center;gap:10px;margin-top:9px}
+  .tl-item .ft .progress{flex:1;height:7px}
+  .tl-item.past{background:var(--card-2);opacity:.86}
+  .tl-item.now{
+    border-color:var(--red-line);
+    background:var(--red-soft);
+    box-shadow:3px 3px 0 rgba(201,166,107,.1);
+  }
+  .tl-item.now::before{
+    content:"";position:absolute;left:0;top:11px;bottom:11px;width:4px;border-radius:4px;
+    background:var(--red);
+  }
+  .tl-item.now .nm{color:var(--red-deep)}
+  .tl-item .bar-wrap{flex:1;height:7px;border-radius:5px;background:var(--paper-2);overflow:hidden}
+  .tl-item .bar-wrap i{display:block;height:100%;border-radius:5px;background:var(--teal)}
+  .tl-item.now .bar-wrap i{background:var(--red)}
+
+  /* —— 本周概览条 —— */
+  .wk-bars{height:132px}
+  .wk-bars .bar i{position:relative}
+  .wk-bars .bar i::after{
+    content:attr(data-v);position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+    font-family:var(--mono);font-size:9.5px;color:var(--muted);
+  }
+  .wk-bars .bar.today span{color:var(--red);font-weight:600}
+  .wk-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:11px 16px;font-size:12px;color:var(--ink-2)}
+  .wk-sum b{font-family:var(--serif);font-size:15px}
+
+  /* —— 课程封面 —— */
+  .cover{
+    height:140px;border-radius:11px;position:relative;overflow:hidden;display:grid;place-items:center;
+    border:1px solid var(--line);
+  }
+  .cover::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(45deg,rgba(255,255,255,.055) 0 7px,transparent 7px 14px);
+  }
+  .cover b{
+    font-family:var(--serif);font-size:46px;letter-spacing:7px;color:rgba(255,255,255,.94);
+    text-shadow:0 3px 14px rgba(0,0,0,.22);
+  }
+  .cover .lv{
+    position:absolute;left:10px;top:10px;z-index:1;font-family:var(--mono);font-size:9px;letter-spacing:1px;
+    background:rgba(255,253,249,.93);border-radius:5px;padding:2px 7px;color:var(--ink-2);
+  }
+  .cover .du{position:absolute;right:11px;bottom:10px;z-index:1;font-family:var(--mono);font-size:9.5px;color:rgba(255,255,255,.92)}
+  .cv-red{background:var(--red)}
+  .cv-teal{background:var(--teal)}
+  .cv-gold{background:var(--gold)}
+  .cv-plum{background:var(--plum)}
+
+  /* —— 课程卡片 —— */
+  .course-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .course-card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;
+    box-shadow:var(--sh-1);transition:.2s;cursor:pointer;
+  }
+  .course-card:hover{box-shadow:var(--sh-3);border-color:#d6c6ab}
+  .course-card .hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+  .course-card .nm{font-size:13.5px;font-weight:700;letter-spacing:.3px;line-height:1.35}
+  .course-card .meta{font-size:11px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+  .course-card .metrics{display:flex;gap:9px;margin-top:11px;border-top:1px dashed var(--line);padding-top:10px}
+  .course-card .metrics div{flex:1}
+  .course-card .metrics b{font-family:var(--serif);font-size:17px;line-height:1;color:var(--ink)}
+  .course-card .metrics span{display:block;font-size:10px;color:var(--muted);margin-top:3px;letter-spacing:.4px}
+  .course-card .ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+  .new-card{
+    min-height:0;border:1.5px dashed var(--line-2);border-radius:14px;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;
+    color:var(--muted);background:rgba(255,253,249,.45);transition:.2s;
+  }
+  .new-card:hover{border-color:var(--red);color:var(--red-deep);background:var(--red-soft)}
+  .new-card .plus{
+    width:44px;height:44px;border-radius:50%;border:1px dashed currentColor;display:grid;
+    place-items:center;font-family:var(--serif);font-size:21px;
+  }
+  .new-card b{font-family:var(--serif);font-size:14.5px;letter-spacing:1px}
+
+  /* —— 新建课程表单 —— */
+  .create-layout{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:15px;align-items:start}
+  .create-layout .seg{align-self:flex-start}
+  .form-item .hint2{font-size:10.5px;color:var(--muted-2);line-height:1.55}
+  .req{color:var(--red);margin-left:3px}
+  .cover-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:11px}
+  .cover-pick .opt{
+    position:relative;height:78px;border-radius:11px;display:grid;place-items:center;cursor:pointer;
+    font-family:var(--serif);font-size:24px;letter-spacing:2px;color:rgba(255,255,255,.92);
+    border:1px solid var(--line);box-shadow:var(--sh-1);transition:.18s;
+  }
+  .cover-pick .opt:hover{box-shadow:var(--sh-2)}
+  .cover-pick .opt.on{outline:2px solid var(--red);outline-offset:2px;box-shadow:3px 3px 0 rgba(201,166,107,.16)}
+  .cover-pick .ck{
+    position:absolute;right:7px;top:7px;width:17px;height:17px;border-radius:50%;background:var(--red);
+    color:#fff;font-family:var(--mono);font-size:9.5px;display:grid;place-items:center;
+    box-shadow:0 0 0 2px rgba(255,253,249,.7);
+  }
+  .preview-pin{position:sticky;top:74px}
+  .preview-card .bd{padding:12px 13px 14px}
+  .preview-card .pnm{font-family:var(--serif);font-size:15.5px;font-weight:700;letter-spacing:.6px;margin-top:1px}
+  .preview-card .pmeta{font-size:11px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+  .foot-bar{
+    position:sticky;bottom:0;z-index:14;display:flex;align-items:center;justify-content:space-between;
+    gap:12px;flex-wrap:wrap;padding:11px 16px;border:1px solid var(--line);border-radius:13px;
+    background:rgba(255,253,249,.97);
+    box-shadow:0 -3px 0 rgba(27,25,23,.06),var(--sh-1);
+  }
+
+  /* —— 学员表 —— */
+  .cell-hours{display:flex;flex-direction:column;gap:5px;min-width:96px}
+  .cell-hours .hp{display:flex;align-items:baseline;gap:4px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .cell-hours .hp b{font-family:var(--serif);font-size:15px;color:var(--ink)}
+  .cell-hours .hp b.low{color:var(--red-deep)}
+  .cell-hours .progress{height:5px}
+  .tag-list{display:flex;flex-wrap:wrap;gap:4px;max-width:210px}
+
+  /* —— 个人资料 —— */
+  .profile-layout{display:grid;grid-template-columns:296px minmax(0,1fr);gap:15px;align-items:start}
+  .me-card{padding:20px 18px 18px;text-align:center;position:relative;overflow:hidden}
+  .me-card::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:76px;
+    background:radial-gradient(300px 120px at 50% 0,rgba(201,166,107,.16),transparent 70%);
+  }
+  .avatar-lg{
+    width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:2px auto 0;
+    background:var(--red);color:#fff5ee;font-family:var(--serif);
+    font-size:26px;position:relative;box-shadow:0 0 0 3px var(--card),3px 3px 0 rgba(27,25,23,.14);
+  }
+  .me-name{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:1.5px;margin-top:11px}
+  .me-no{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:4px;letter-spacing:.6px}
+  .me-kv{margin-top:14px;text-align:left}
+  .me-kv .kv span{font-size:11.5px}
+  .pick{display:flex;flex-wrap:wrap;gap:8px}
+  .pick span{
+    display:inline-flex;align-items:center;gap:6px;height:33px;padding:0 13px;border-radius:9px;
+    border:1px solid var(--line-2);background:var(--paper);font-size:12.5px;color:var(--ink-3);
+    cursor:pointer;transition:.16s;
+  }
+  .pick span::before{content:"＋";font-family:var(--mono);font-size:10px;opacity:.55}
+  .pick span.on{background:var(--red-soft);border-color:var(--red-line);color:var(--red-deep);font-weight:600;box-shadow:var(--sh-1)}
+  .pick span.on::before{content:"✓";opacity:1}
+  .pref-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px dashed var(--line)}
+  .pref-row:last-child{border-bottom:none}
+  .pref-row .tx{flex:1;min-width:0}
+  .pref-row .tx b{font-size:12.5px;font-weight:600;display:block}
+  .pref-row .tx span{font-size:10.5px;color:var(--muted-2);display:block;margin-top:3px}
+
+  /* —— 月历 —— */
+  .cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;margin-bottom:6px}
+  .cal-weekdays span{font-family:var(--mono);font-size:10px;color:var(--muted);padding:4px 0;letter-spacing:1px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+  .cal-cell{
+    aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border-radius:9px;cursor:pointer;position:relative;transition:.14s;
+  }
+  .cal-cell:hover{background:var(--paper-2)}
+  .cal-cell .cd{font-size:13px;color:var(--ink-2)}
+  .cal-cell.other .cd{color:var(--muted-2);opacity:.4}
+  .cal-cell.today{background:var(--red)}
+  .cal-cell.today .cd{color:#fff;font-weight:700}
+  .cal-cell.sel{background:var(--red-soft);border:1px solid var(--red-line)}
+  .cal-cell.sel .cd{color:var(--red-deep);font-weight:700}
+  .cal-cell .dot{width:5px;height:5px;border-radius:50%;background:var(--teal);margin-top:2px}
+  .cal-cell.today .dot{background:#fff}
+
+  /* —— 排期条目 —— */
+  .slot-row{
+    display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;
+    padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--card);
+  }
+  .slot-row .tm{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink);text-align:right}
+  .slot-row .meta{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .slot-row .meta .cn{font-size:13.5px;font-weight:700;letter-spacing:.3px}
+  .slot-row .meta .cr{font-size:11px;color:var(--muted)}
+  .slot-row .rt{display:flex;align-items:center;gap:10px}
+  .slot-row .rt .bk{font-family:var(--mono);font-size:12px;color:var(--muted)}
+
+  /* —— 课程图片卡 —— */
+  .cimg{
+    height:150px;border-radius:11px;overflow:hidden;position:relative;
+    border:1px solid var(--line);
+  }
+  .cimg img{width:100%;height:100%;object-fit:cover;display:block}
+  .cimg .ov{
+    position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;
+    padding:10px;background:linear-gradient(to top,rgba(0,0,0,.45),transparent 55%);
+  }
+  .cimg .st{
+    padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;color:#fff;
+    backdrop-filter:blur(6px);
+  }
+  .cimg .st.on{background:rgba(124,185,134,.85)}
+  .cimg .st.off{background:rgba(142,133,121,.85)}
+  .cimg .lv{
+    padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;color:#fff;
+    backdrop-filter:blur(6px);background:rgba(201,166,107,.85);
+  }
+  .course-card .cbody{padding:11px 12px 13px}
+  .course-card .ctags{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+  .course-card .ctags .tg{font-size:10px;padding:2px 8px;border-radius:10px;background:var(--red-soft);color:var(--red-deep);border:1px solid var(--red-line)}
+  .course-card .cnm{font-size:14.5px;font-weight:700;letter-spacing:.4px;line-height:1.3}
+  .course-card .cstats{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .course-card .cstats .si{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted)}
+  .course-card .cstats .price{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--red-deep)}
+  .course-card .cstats .unit{font-size:10px;color:var(--muted-2)}
+  .course-card .cactions{display:flex;gap:6px;padding-top:11px;margin-top:11px;border-top:1px dashed var(--line)}
+
+  /* —— 学员信息卡 / 统计条 —— */
+  .info-card{
+    background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;
+    border-radius:16px;padding:18px 20px;box-shadow:var(--sh-2);position:relative;overflow:hidden;
+  }
+  .info-card::after{content:"";position:absolute;right:-36px;top:-36px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.1)}
+  .info-card .ir{display:flex;align-items:center;gap:9px;font-size:13px;margin-bottom:7px;position:relative;z-index:1}
+  .info-card .ir:last-child{margin-bottom:0}
+  .info-card .ir b{font-weight:600}
+  .stats-3{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+  .stats-3 .st3{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:center;
+    box-shadow:var(--sh-1);
+  }
+  .stats-3 .st3 .n{font-family:var(--serif);font-size:26px;font-weight:700;line-height:1}
+  .stats-3 .st3 .l{font-size:11px;color:var(--muted);margin-top:6px;letter-spacing:1px}
+  .stats-3 .st3.a .n{color:var(--teal-deep)}
+  .stats-3 .st3.b .n{color:var(--gold-deep)}
+
+  /* —— 学员行 —— */
+  .stu-row{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:13px 16px;border-bottom:1px dashed var(--line);
+  }
+  .stu-row:last-child{border-bottom:none}
+  .stu-left{display:flex;align-items:center;gap:11px}
+  .stu-left .avatar{width:38px;height:38px;font-size:15px}
+  .stu-info{display:flex;flex-direction:column;gap:2px}
+  .stu-info .nm{font-size:14px;font-weight:600}
+  .stu-info .ph{font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .stu-right{display:flex;align-items:center;gap:10px}
+
+  /* —— 个人卡 —— */
+  .me-card-2{
+    background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;
+    border-radius:20px;padding:24px 22px 18px;box-shadow:var(--sh-3);position:relative;overflow:hidden;
+  }
+  .me-card-2::before{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.1)}
+  .me-top{display:flex;align-items:center;gap:14px;position:relative;z-index:1}
+  .avatar-xl{
+    width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);
+    color:#fff5ee;font-family:var(--serif);font-size:24px;border:2px solid rgba(255,255,255,.35);
+  }
+  .me-info{display:flex;flex-direction:column;gap:3px}
+  .me-info .nm{font-family:var(--serif);font-size:21px;font-weight:700;letter-spacing:1.5px}
+  .me-info .ph{font-size:12px;opacity:.78;font-family:var(--mono)}
+  .me-stats{display:flex;align-items:center;justify-content:space-around;margin-top:20px;padding-top:18px;border-top:1px solid rgba(255,255,255,.18);position:relative;z-index:1}
+  .me-stats .it{display:flex;flex-direction:column;align-items:center;gap:5px}
+  .me-stats .it .v{font-family:var(--serif);font-size:23px;font-weight:700}
+  .me-stats .it .l{font-size:11px;opacity:.72;letter-spacing:1px}
+  .me-stats .dv{width:1px;height:34px;background:rgba(255,255,255,.18)}
+  .avatar-up{
+    width:64px;height:64px;border-radius:50%;border:1px dashed var(--line-2);display:grid;place-items:center;
+    background:var(--paper);cursor:pointer;color:var(--muted-2);font-family:var(--serif);font-size:20px;
+  }
+</style>
+</head>
+<body data-app="teacher">
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <div class="content">
+
+      <!-- ================= 01 我的课表 ================= -->
+      <section class="page on" id="page-schedule">
+        <!-- 课程筛选 -->
+        <div class="panel">
+          <div class="toolbar">
+            <div class="field" style="width:280px">
+              <select>
+                <option>全部课程</option>
+                <option>基础芭蕾 · 零基础班</option>
+                <option>少儿芭蕾启蒙 · A/B 班</option>
+                <option>芭蕾足尖技法 · 进阶</option>
+                <option>现代舞即兴 · 工作坊</option>
+              </select>
+            </div>
+            <div class="hint">按课程筛选排期</div>
+          </div>
+        </div>
+
+        <!-- 月历视图 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">排期月历</div>
+            <div class="row" style="gap:8px">
+              <button class="icon-btn" title="上月">‹</button>
+              <span class="mono" style="font-size:14px;font-weight:700;color:var(--ink);min-width:110px;text-align:center">2026 年 12 月</span>
+              <button class="icon-btn" title="下月">›</button>
+            </div>
+          </div>
+          <div class="card-pad">
+            <div class="cal-weekdays">
+              <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div class="cal-grid">
+              <div class="cal-cell other"><span class="cd">29</span></div>
+              <div class="cal-cell other"><span class="cd">30</span></div>
+              <div class="cal-cell"><span class="cd">1</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">2</span></div>
+              <div class="cal-cell"><span class="cd">3</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">4</span></div>
+              <div class="cal-cell"><span class="cd">5</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">6</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">7</span></div>
+              <div class="cal-cell"><span class="cd">8</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">9</span></div>
+              <div class="cal-cell"><span class="cd">10</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">11</span></div>
+              <div class="cal-cell"><span class="cd">12</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">13</span></div>
+              <div class="cal-cell"><span class="cd">14</span></div>
+              <div class="cal-cell"><span class="cd">15</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">16</span></div>
+              <div class="cal-cell"><span class="cd">17</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">18</span></div>
+              <div class="cal-cell"><span class="cd">19</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">20</span><span class="dot"></span></div>
+              <div class="cal-cell today sel"><span class="cd">21</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">22</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">23</span></div>
+              <div class="cal-cell"><span class="cd">24</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">25</span></div>
+              <div class="cal-cell"><span class="cd">26</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">27</span></div>
+              <div class="cal-cell"><span class="cd">28</span></div>
+              <div class="cal-cell"><span class="cd">29</span><span class="dot"></span></div>
+              <div class="cal-cell"><span class="cd">30</span></div>
+              <div class="cal-cell"><span class="cd">31</span><span class="dot"></span></div>
+              <div class="cal-cell other"><span class="cd">1</span></div>
+              <div class="cal-cell other"><span class="cd">2</span></div>
+              <div class="cal-cell other"><span class="cd">3</span></div>
+              <div class="cal-cell other"><span class="cd">4</span></div>
+              <div class="cal-cell other"><span class="cd">5</span></div>
+              <div class="cal-cell other"><span class="cd">6</span></div>
+              <div class="cal-cell other"><span class="cd">7</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 选中日期排期列表 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">2026-12-21 排期</div>
+            <span class="card-sub">共 3 节</span>
+          </div>
+          <div class="stack" style="padding:12px 16px">
+            <div class="slot-row">
+              <div class="tm">08:00 – 09:00</div>
+              <div class="meta">
+                <div class="cn">少儿启蒙 · A 班</div>
+                <div class="cr">A 教室</div>
+              </div>
+              <div class="rt">
+                <span class="bk">13 / 14</span>
+                <button class="btn btn-primary btn-sm">学员</button>
+              </div>
+            </div>
+            <div class="slot-row">
+              <div class="tm">10:00 – 11:30</div>
+              <div class="meta">
+                <div class="cn">基础芭蕾 · 零基础班</div>
+                <div class="cr">A 教室</div>
+              </div>
+              <div class="rt">
+                <span class="bk">12 / 20</span>
+                <button class="btn btn-primary btn-sm">学员</button>
+              </div>
+            </div>
+            <div class="slot-row">
+              <div class="tm">14:00 – 15:15</div>
+              <div class="meta">
+                <div class="cn">少儿芭蕾启蒙 · B 班</div>
+                <div class="cr">C 教室</div>
+              </div>
+              <div class="rt">
+                <span class="bk">8 / 12</span>
+                <button class="btn btn-primary btn-sm">学员</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 02 我的课程 ================= -->
+      <section class="page" id="page-courses">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">MY COURSES · 5 门在教</div>
+            <h1>我的<em>课程</em></h1>
+            <div class="hero-desc">管理课程封面、难度与价格，可随时编辑或关闭开启课程。</div>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary">＋ 新建课程</button>
+          </div>
+        </div>
+
+        <div class="course-grid">
+          <div class="course-card">
+            <div class="cimg">
+              <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=ballet%20studio%20warmup%20at%20barre%20elegant%20soft%20natural%20light%20dance&image_size=landscape_4_3" alt="基础芭蕾" />
+              <div class="ov">
+                <span class="st on">开课中</span>
+                <span class="lv">入门</span>
+              </div>
+            </div>
+            <div class="cbody">
+              <div class="ctags"><span class="tg">芭蕾</span><span class="tg">零基础</span></div>
+              <div class="cnm">基础芭蕾 · 零基础班</div>
+              <div class="cstats">
+                <div class="si">◉ 168 学员</div>
+                <div class="si">▣ 12 排期</div>
+                <div class="si"><span class="price">¥120</span><span class="unit">/节</span></div>
+              </div>
+              <div class="cactions">
+                <button class="btn btn-sm btn-primary">编辑</button>
+                <button class="btn btn-sm">关闭</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="course-card">
+            <div class="cimg">
+              <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=children%20ballet%20class%20kids%20dancing%20cute%20bright%20studio&image_size=landscape_4_3" alt="少儿芭蕾启蒙" />
+              <div class="ov">
+                <span class="st on">开课中</span>
+                <span class="lv">入门</span>
+              </div>
+            </div>
+            <div class="cbody">
+              <div class="ctags"><span class="tg">儿童</span><span class="tg">芭蕾</span></div>
+              <div class="cnm">少儿芭蕾启蒙 · A/B 班</div>
+              <div class="cstats">
+                <div class="si">◉ 96 学员</div>
+                <div class="si">▣ 8 排期</div>
+                <div class="si"><span class="price">¥90</span><span class="unit">/节</span></div>
+              </div>
+              <div class="cactions">
+                <button class="btn btn-sm btn-primary">编辑</button>
+                <button class="btn btn-sm">关闭</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="course-card">
+            <div class="cimg">
+              <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=ballet%20pointe%20shoes%20technique%20close%20up%20dancer%20feet%20elegant&image_size=landscape_4_3" alt="芭蕾足尖技法" />
+              <div class="ov">
+                <span class="st on">开课中</span>
+                <span class="lv">高级</span>
+              </div>
+            </div>
+            <div class="cbody">
+              <div class="ctags"><span class="tg">芭蕾</span><span class="tg">进阶</span></div>
+              <div class="cnm">芭蕾足尖技法 · 进阶</div>
+              <div class="cstats">
+                <div class="si">◉ 42 学员</div>
+                <div class="si">▣ 8 排期</div>
+                <div class="si"><span class="price">¥180</span><span class="unit">/节</span></div>
+              </div>
+              <div class="cactions">
+                <button class="btn btn-sm btn-primary">编辑</button>
+                <button class="btn btn-sm">关闭</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="course-card">
+            <div class="cimg">
+              <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=modern%20dance%20improvisation%20contemporary%20dancer%20expressive%20studio&image_size=landscape_4_3" alt="现代舞即兴" />
+              <div class="ov">
+                <span class="st on">开课中</span>
+                <span class="lv">中级</span>
+              </div>
+            </div>
+            <div class="cbody">
+              <div class="ctags"><span class="tg">现代舞</span><span class="tg">工作坊</span></div>
+              <div class="cnm">现代舞即兴 · 工作坊</div>
+              <div class="cstats">
+                <div class="si">◉ 58 学员</div>
+                <div class="si">▣ 4 排期</div>
+                <div class="si"><span class="price">¥150</span><span class="unit">/节</span></div>
+              </div>
+              <div class="cactions">
+                <button class="btn btn-sm btn-primary">编辑</button>
+                <button class="btn btn-sm">关闭</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="course-card">
+            <div class="cimg">
+              <img src="https://trae-api-cn.mchost.guru/api/ide/v1/text_to_image?prompt=private%20dance%20coaching%20one%20on%20one%20posture%20correction%20studio&image_size=landscape_4_3" alt="形体矫正私教" />
+              <div class="ov">
+                <span class="st off">已关闭</span>
+                <span class="lv">入门</span>
+              </div>
+            </div>
+            <div class="cbody">
+              <div class="ctags"><span class="tg">私教</span><span class="tg">形体</span></div>
+              <div class="cnm">形体矫正 · 一对一私教</div>
+              <div class="cstats">
+                <div class="si">◉ 23 学员</div>
+                <div class="si">▣ 0 排期</div>
+                <div class="si"><span class="price">¥300</span><span class="unit">/节</span></div>
+              </div>
+              <div class="cactions">
+                <button class="btn btn-sm btn-primary">编辑</button>
+                <button class="btn btn-sm">开启</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 03 新建课程 ================= -->
+      <section class="page" id="page-course-create">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">NEW COURSE</div>
+            <h1>新建<em>课程</em></h1>
+            <div class="hero-desc">填写课程基础信息、难度与价格，提交后即可创建。</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-pad" style="padding:22px 24px">
+            <div class="form-item">
+              <label>课程名称<span class="req">*</span></label>
+              <input class="input" value="基础芭蕾 · 零基础班" maxlength="30" />
+            </div>
+
+            <div class="form-item mt14">
+              <label>课程描述<span class="req">*</span></label>
+              <textarea class="input textarea" rows="4" maxlength="200">面向零基础成人学员的芭蕾入门课。从把杆热身、脚位与身体中轴控制开始，逐步进入简单组合，90 分钟包含 15 分钟足部放松。建议穿软底练功鞋，无需舞蹈基础。</textarea>
+            </div>
+
+            <div class="form-grid mt14">
+              <div class="form-item">
+                <label>难度等级<span class="req">*</span></label>
+                <div class="field">
+                  <select><option>入门</option><option>中级</option><option>高级</option></select>
+                </div>
+              </div>
+              <div class="form-item">
+                <label>课程时长（分钟）</label>
+                <input class="input mono" type="number" value="90" min="30" max="240" step="15" />
+              </div>
+            </div>
+
+            <div class="form-grid mt14">
+              <div class="form-item">
+                <label>价格（元/节）</label>
+                <input class="input mono" type="number" value="120" min="0" max="9999" step="10" />
+              </div>
+              <div class="form-item">
+                <label>课程类型</label>
+                <div class="field">
+                  <select><option>常规课</option><option>私教课</option><option>集训课</option></select>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-item mt14">
+              <label>课程标签</label>
+              <div class="field">
+                <input value="芭蕾, 零基础" />
+              </div>
+              <div class="row wrap" style="gap:6px;margin-top:8px">
+                <span class="tag red plain">芭蕾</span>
+                <span class="tag red plain">零基础</span>
+                <span class="tag plain ink">+ 添加标签</span>
+              </div>
+            </div>
+
+            <div class="mt14">
+              <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">创建课程</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 04 我的学员 ================= -->
+      <section class="page" id="page-students">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">MY STUDENTS</div>
+            <h1>我的<em>学员</em></h1>
+            <div class="hero-desc">本节排期的预约学员，可进行签到与完成操作。</div>
+          </div>
+        </div>
+
+        <!-- 排期信息卡 -->
+        <div class="info-card">
+          <div class="ir"><span>▤</span><span>课程：</span><b>基础芭蕾 · 零基础班</b></div>
+          <div class="ir"><span>◔</span><span>时间：</span><b>2026-12-21 10:00 - 11:30</b></div>
+          <div class="ir"><span>◉</span><span>教室：</span><b>A 教室</b></div>
+        </div>
+
+        <!-- 统计条 -->
+        <div class="stats-3">
+          <div class="st3"><div class="n">12</div><div class="l">已预约</div></div>
+          <div class="st3 a"><div class="n">5</div><div class="l">已签到</div></div>
+          <div class="st3 b"><div class="n">7</div><div class="l">未签到</div></div>
+        </div>
+
+        <!-- 学员列表 -->
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">学员列表</div>
+            <span class="card-sub">共 12 人</span>
+          </div>
+          <div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">林</span>
+                <div class="stu-info"><div class="nm">林小满</div><div class="ph">138****6201</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag gold">待签到</span>
+                <button class="btn btn-sm btn-primary">签到</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">周</span>
+                <div class="stu-info"><div class="nm">周芷若</div><div class="ph">139****4417</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag teal">已签到</span>
+                <button class="btn btn-sm btn-primary">完成</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar red">陈</span>
+                <div class="stu-info"><div class="nm">陈一诺</div><div class="ph">137****8830</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag teal">已签到</span>
+                <button class="btn btn-sm btn-primary">完成</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">吴</span>
+                <div class="stu-info"><div class="nm">吴柏舟</div><div class="ph">135****2294</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag gold">待签到</span>
+                <button class="btn btn-sm btn-primary">签到</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">赵</span>
+                <div class="stu-info"><div class="nm">赵予安</div><div class="ph">186****7731</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag teal">已签到</span>
+                <button class="btn btn-sm btn-primary">完成</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">沈</span>
+                <div class="stu-info"><div class="nm">沈亦舟</div><div class="ph">133****5028</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag teal">已完成</span>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">苏</span>
+                <div class="stu-info"><div class="nm">苏晚</div><div class="ph">189****1166</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag gold">待签到</span>
+                <button class="btn btn-sm btn-primary">签到</button>
+              </div>
+            </div>
+            <div class="stu-row">
+              <div class="stu-left">
+                <span class="avatar teal">何</span>
+                <div class="stu-info"><div class="nm">何知微</div><div class="ph">156****9120</div></div>
+              </div>
+              <div class="stu-right">
+                <span class="tag ink">已取消</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 05 个人资料 ================= -->
+      <section class="page" id="page-profile">
+        <div class="hero">
+          <div class="hero-left">
+            <div class="eyebrow">PROFILE · TEACHER</div>
+            <h1>个人<em>资料</em></h1>
+            <div class="hero-desc">管理你的头像、姓名与个人简介。</div>
+          </div>
+        </div>
+
+        <!-- 个人卡 -->
+        <div class="me-card-2">
+          <div class="me-top">
+            <div class="avatar-xl">陈</div>
+            <div class="me-info">
+              <div class="nm">陈曦</div>
+              <div class="ph">139 8876 2043</div>
+            </div>
+          </div>
+          <div class="me-stats">
+            <div class="it"><div class="v">5</div><div class="l">课程数</div></div>
+            <div class="dv"></div>
+            <div class="it"><div class="v">32</div><div class="l">排期数</div></div>
+          </div>
+        </div>
+
+        <!-- 资料编辑 -->
+        <div class="sec-label">资料编辑</div>
+        <div class="card">
+          <div class="card-pad" style="padding:22px 24px">
+            <div class="form-item">
+              <label>头像</label>
+              <div class="avatar-up">＋</div>
+            </div>
+            <div class="form-item mt14">
+              <label>姓名</label>
+              <input class="input" value="陈曦" />
+            </div>
+            <div class="form-item mt14">
+              <label>个人简介</label>
+              <textarea class="input textarea" rows="3" maxlength="120">北京舞蹈学院芭蕾舞专业，7 年教学经验，擅长把技术拆成可以听懂的动作。带过 300+ 零基础成人学员，课程节奏偏稳，重视脚踝与核心保护。</textarea>
+            </div>
+            <div class="mt14">
+              <button class="btn btn-primary btn-lg" style="width:100%;justify-content:center">保存修改</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 退出登录 -->
+        <div style="text-align:center;margin-top:6px">
+          <button class="btn" style="width:100%;max-width:320px;color:var(--danger-deep);border-color:var(--danger-line);background:var(--danger-soft);justify-content:center">退出登录</button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<script src="./stage.js"></script>
+<script>
+/* 教师端面包屑按本端口径修正（stage.js 的 TITLE 为三端通用映射） */
+(function () {
+  const MAP = {
+    schedule: ['教学', '我的课表'],
+    courses: ['教学', '我的课程'],
+    'course-create': ['教学', '新建课程'],
+    students: ['教学', '我的学员'],
+    profile: ['账户', '个人资料'],
+  };
+  function fix() {
+    const crumb = document.querySelector('#topbar .crumb');
+    const on = document.querySelector('.nav-item.on');
+    if (!crumb || !on || !MAP[on.dataset.nav]) return;
+    const m = MAP[on.dataset.nav];
+    const html = '☰　首页 <i>/</i> ' + m[0] + ' <i>/</i> <b>' + m[1] + '</b>';
+    if (crumb.innerHTML !== html) crumb.innerHTML = html;
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    fix();
+    document.querySelectorAll('[data-nav]').forEach(function (n) {
+      n.addEventListener('click', function () { setTimeout(fix, 0); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

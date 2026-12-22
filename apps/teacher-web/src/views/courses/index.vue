@@ -74,7 +74,11 @@
           :class="{ 'is-offline': course.status !== 1 }"
         >
           <div class="card-cover">
-            <img :src="course.cover" :alt="course.name" />
+            <img
+              :src="course.cover"
+              :alt="course.name"
+              :style="{ objectFit: course.cover === COVER_PLACEHOLDER ? 'contain' : 'cover' }"
+            />
             <div class="cover-overlay">
               <span class="status-tag" :class="course.status === 1 ? 'online' : 'offline'">
                 {{ course.status === 1 ? '开课中' : '已关闭' }}
@@ -154,7 +158,7 @@ interface CourseView {
   scheduleCount: number
 }
 
-const COVER_PLACEHOLDER = 'https://picsum.photos/seed/tc/400/240'
+const COVER_PLACEHOLDER = '/ballet-course-default.webp'
 const LEVEL_MAP: Record<string, string> = {
   '入门': 'beginner',
   '初级': 'beginner',
@@ -237,7 +241,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .courses-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: var(--paper);
 }
 
 .page-header {
@@ -254,17 +258,17 @@ onMounted(() => {
   z-index: 50;
 
   .header-left {
-    h1 { font-size: 20px; font-weight: 700; color: #1a1a2e; margin: 0; }
-    .header-sub { font-size: 12px; color: #909399; margin-left: 4px; }
+    h1 { font-size: 20px; font-weight: 700; color: #1a1a1a; margin: 0; }
+    .header-sub { font-size: 12px; color: #8e8579; margin-left: 4px; }
   }
 
   .header-right {
     display: flex; align-items: center; gap: 12px;
     .user-info {
       display: flex; align-items: center; gap: 8px; cursor: pointer;
-      font-size: 14px; color: #606266; padding: 4px 8px; border-radius: 20px;
+      font-size: 14px; color: #5a5248; padding: 4px 8px; border-radius: 20px;
       transition: background 0.2s;
-      &:hover { background: #f5f7fa; }
+      &:hover { background: var(--paper); }
       .nickname { max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     }
   }
@@ -274,10 +278,10 @@ onMounted(() => {
   position: relative;
   margin: 20px 24px;
   padding: 32px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--el-color-primary);
   border-radius: 24px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(102, 126, 234, 0.25);
+  box-shadow: 6px 6px 0 rgba(26,26,26,.06);
 
   .hero-content {
     position: relative; z-index: 2;
@@ -303,9 +307,9 @@ onMounted(() => {
     padding: 12px 24px;
     font-size: 15px;
     font-weight: 600;
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--el-color-primary);
     border: none;
-    box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+    box-shadow: 3px 3px 0 rgba(26,26,26,.06);
     &:hover { opacity: 0.9; }
   }
 }
@@ -327,15 +331,14 @@ onMounted(() => {
 }
 
 .course-card {
-  background: #fff;
+  background: var(--card);
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.06);
-  transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+  box-shadow: 4px 4px 0 rgba(26,26,26,.06);
+  transition: box-shadow 0.3s;
 
   &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 16px 32px rgba(0,0,0,0.1);
+    box-shadow: 6px 6px 0 rgba(26,26,26,.08);
   }
 
   &.is-offline { opacity: 0.6; }
@@ -363,16 +366,16 @@ onMounted(() => {
     .status-tag {
       padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; color: #fff;
       backdrop-filter: blur(8px);
-      &.online { background: rgba(103, 194, 58, 0.75); }
-      &.offline { background: rgba(144, 147, 153, 0.75); }
+      &.online { background: rgba(124, 185, 134, 0.75); }
+      &.offline { background: rgba(142, 133, 121, 0.75); }
     }
 
     .diff-badge {
       padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: 600; color: #fff;
       backdrop-filter: blur(8px);
-      &.diff-beginner { background: rgba(103, 194, 58, 0.75); }
-      &.diff-intermediate { background: rgba(230, 162, 60, 0.75); }
-      &.diff-advanced { background: rgba(245, 108, 108, 0.75); }
+      &.diff-beginner { background: rgba(124, 185, 134, 0.75); }
+      &.diff-intermediate { background: rgba(212, 167, 106, 0.75); }
+      &.diff-advanced { background: rgba(212, 132, 122, 0.75); }
     }
   }
 
@@ -384,26 +387,26 @@ onMounted(() => {
     display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px;
     .tag-chip {
       padding: 2px 10px; border-radius: 10px; font-size: 11px; font-weight: 500;
-      color: #667eea; background: #f0f2ff;
+      color: var(--el-color-primary); background: var(--el-color-primary-light-9);
     }
   }
 
   .card-title {
-    font-size: 18px; font-weight: 700; color: #1a1a2e; margin: 0 0 14px;
+    font-size: 18px; font-weight: 700; color: #1a1a1a; margin: 0 0 14px;
   }
 
   .card-stats {
     display: flex; align-items: center; gap: 16px; margin-bottom: 14px;
 
     .stat-item {
-      display: flex; align-items: center; gap: 4px; font-size: 13px; color: #909399;
-      .stat-price { font-size: 18px; font-weight: 700; color: #f56c6c; }
-      .stat-unit { font-size: 11px; color: #c0c4cc; }
+      display: flex; align-items: center; gap: 4px; font-size: 13px; color: #8e8579;
+      .stat-price { font-size: 18px; font-weight: 700; color: var(--el-color-danger); }
+      .stat-unit { font-size: 11px; color: #8e8579; }
     }
   }
 
   .card-actions {
-    display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid #f5f5f5;
+    display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line);
   }
 }
 </style>

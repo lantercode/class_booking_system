@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.core.tenant_context import set_tenant_id, set_tenant_scope_required
 from app.modules.task.repository import JobQueueRepository
 
 logger = logging.getLogger(__name__)
@@ -207,6 +208,11 @@ class JobWorker:
             return
 
         try:
+            # T-1：Worker 运行在独立 asyncio task，ContextVar 为空。
+            # handler 内会经 Service→Repository 访问租户数据（fail-closed），
+            # 必须先把任务的 tenant_id 写入上下文，执行完再复位。
+            set_tenant_id(jtenant)
+            set_tenant_scope_required(True)
             await handler(db, jpayload, tenant_id=jtenant)
             affected = await self._repo.mark_done(db, jid, worker_id=self._worker_id)
             if affected == 0:
@@ -247,3 +253,7 @@ class JobWorker:
                     logger.warning(
                         "[JobWorker] mark_failed 影响 0 行（终态或 fencing 不匹配）id=%s", jid,
                     )
+        finally:
+            # T-1：复位租户上下文，避免污染同批次后续任务的上下文
+            set_tenant_id(None)
+            set_tenant_scope_required(False)

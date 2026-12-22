@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.harness.models import ToolExecution, ToolExecutionStatus
 
 # 写操作永不跨请求复用；新增写 Tool 时必须同步维护此集合
-WRITE_TOOLS = frozenset({"create_booking", "cancel_booking"})
+WRITE_TOOLS = frozenset({"create_booking", "cancel_booking", "reschedule_booking", "manage_my_card"})
 
 # 只有结果稳定的只读 Tool 才允许复用；用户私有且易变的数据不复用
 REUSABLE_TOOLS = frozenset({"query_courses", "query_schedules"})

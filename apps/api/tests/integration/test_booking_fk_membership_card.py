@@ -409,18 +409,14 @@ class TestBookingFkMigrationLogic:
         sf = local_db
         data = shared_data
 
-        # 复用一个已存在的 booking 的 schedule_id/student_id/tenant_id（status=CANCELLED
-        # 规避 uq_bookings_schedule_student_active 唯一约束）插入孤立 booking。
-        async with sf() as session:
-            set_tenant_id(data["tenant_id"])
-            existing = (
-                await session.execute(
-                    select(Booking).where(Booking.tenant_id == data["tenant_id"]).limit(1)
-                )
-            ).scalars().first()
-            assert existing is not None, "种子数据缺少 booking，无法复用 ID"
-            ref_schedule_id = existing.schedule_id
-            ref_student_id = existing.student_id
+        # E-3：CI 是全新空库，不存在"存量 booking"可复用；改为测试内自建排期 + 预约，
+        # 用它们的 schedule_id/student_id 满足 INSERT 的 FK（孤立 booking 用 CANCELLED
+        # 状态规避 uq_bookings_schedule_student_active 唯一约束）。
+        ref_schedule_id = await _create_schedule(sf, data)
+        seeded_booking_id = await _create_booking(
+            sf, data, ref_schedule_id, data["student_id"]
+        )
+        ref_student_id = data["student_id"]
 
         settings = get_settings()
         engine = create_async_engine(settings.DATABASE_URL, pool_size=2)
@@ -523,3 +519,8 @@ class TestBookingFkMigrationLogic:
                 )
             ).scalars().all()
             assert rows == [], "回滚后测试 booking 不应残留"
+
+        # 清理测试内自建的排期与预约
+        await _cleanup(
+            sf, data, schedule_id=ref_schedule_id, booking_id=seeded_booking_id
+        )

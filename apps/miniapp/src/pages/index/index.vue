@@ -1,25 +1,25 @@
 <template>
   <view class="auth-container">
-    <!-- 动态背景层 -->
+    <!-- 背景图层：芭蕾舞者水墨图 -->
     <view class="bg-layer">
-      <view class="gradient-bg"></view>
-      <view class="light-orb orb-1"></view>
-      <view class="light-orb orb-2"></view>
-      <view class="light-orb orb-3"></view>
-      <view class="grid-overlay"></view>
+      <image
+        class="bg-image"
+        src="/static/images/login-bg.png"
+        mode="aspectFill"
+      />
     </view>
 
     <!-- 主内容区 -->
     <view class="main-content">
       <!-- 顶部品牌区域 -->
       <view class="brand-section">
-        <view class="brand-logo">
-          <view class="logo-glow"></view>
-          <text class="logo-icon">✨</text>
-        </view>
         <text class="brand-name">舞蹈约课</text>
         <text class="brand-slogan">以舞沐心，向内生长</text>
-        <view class="brand-line"></view>
+        <image
+          class="brand-line"
+          src="/static/images/gold-divider.png"
+          mode="aspectFit"
+        />
       </view>
 
       <!-- 授权卡片区域 -->
@@ -28,29 +28,6 @@
           class="auth-card"
           :class="{ 'card-loading': isLoading, 'card-error': hasError }"
         >
-          <!-- 卡片光效 -->
-          <view class="card-glow"></view>
-
-          <!-- 用户头像/信息展示区 -->
-          <view class="user-info-area">
-            <view v-if="!isLoading && !hasError" class="avatar-placeholder">
-              <text class="avatar-icon">👤</text>
-              <view class="avatar-ring"></view>
-            </view>
-
-            <!-- 加载状态 -->
-            <view v-if="isLoading" class="loading-state">
-              <view class="loading-spinner"></view>
-              <text class="loading-text">{{ loadingText }}</text>
-            </view>
-
-            <!-- 错误状态 -->
-            <view v-if="hasError" class="error-state">
-              <text class="error-icon">⚠️</text>
-              <text class="error-text">{{ errorMessage }}</text>
-            </view>
-          </view>
-
           <!-- 核心操作按钮 -->
           <view class="action-buttons">
             <!-- 微信一键登录按钮 -->
@@ -61,17 +38,30 @@
               :disabled="isLoggingIn || hasError"
               @tap="handleWechatLogin"
             >
+              <image
+                class="btn-bg"
+                src="/static/images/login-button.png"
+                mode="scaleToFill"
+              />
               <view class="btn-content">
-                <text class="wechat-btn-icon">💬</text>
+                <image
+                  class="wechat-btn-icon"
+                  src="/static/icons/wechat.png"
+                  mode="aspectFit"
+                />
                 <text class="wechat-btn-text">
                   {{ hasError ? "重新授权" : "微信一键登录" }}
                 </text>
               </view>
-              <view class="btn-shine"></view>
             </button>
 
             <!-- 加载中状态按钮 -->
             <button v-if="isLoading" class="loading-btn" disabled>
+              <image
+                class="btn-bg"
+                src="/static/images/login-button.png"
+                mode="scaleToFill"
+              />
               <view class="btn-loading-content">
                 <view class="mini-spinner"></view>
                 <text>{{ loadingText }}</text>
@@ -138,9 +128,11 @@
               @getphonenumber="handleModalGetPhoneNumber"
             >
               <view v-if="!isBinding" class="btn-main-content">
-                <view class="wechat-icon-box">
-                  <text class="wechat-icon-symbol">💬</text>
-                </view>
+                <image
+                  class="wechat-icon-symbol"
+                  src="/static/icons/wechat.png"
+                  mode="aspectFit"
+                />
                 <text class="auth-btn-label">微信手机号一键授权</text>
                 <view class="btn-highlight-effect"></view>
               </view>
@@ -176,7 +168,19 @@
 
       <!-- 底部品牌信息 -->
       <view class="footer-info">
-        <text class="footer-brand">以舞沐心，向内生长</text>
+        <view class="footer-slogan-row">
+          <image
+            class="footer-line"
+            src="/static/images/footer-divider.png"
+            mode="aspectFit"
+          />
+          <text class="footer-brand">以舞沐心，向内生长</text>
+          <image
+            class="footer-line"
+            src="/static/images/footer-divider.png"
+            mode="aspectFit"
+          />
+        </view>
         <view class="version-info">
           <text class="version-text">v1.0.0</text>
         </view>
@@ -301,7 +305,7 @@ async function handleWechatLogin() {
     uni.showToast({
       title: error.message || "登录失败",
       icon: "none",
-      duration: 2000,
+      duration: 3000,
     });
   } finally {
     finallyTimer = setTimeout(() => {
@@ -534,7 +538,7 @@ async function completeNewUserGuide() {
   background: $background-primary;
 }
 
-// 背景层 - 高级轻奢风格
+// 背景层 - 芭蕾舞者水墨图
 .bg-layer {
   position: fixed;
   top: 0;
@@ -543,79 +547,10 @@ async function completeNewUserGuide() {
   bottom: 0;
   z-index: 0;
 
-  .gradient-bg {
-    position: absolute;
+  .bg-image {
     width: 100%;
     height: 100%;
-    background: $gradient-page; // 米白色渐变
-  }
-
-  // 柔和光晕装饰（替代原来的强光效）
-  .light-orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(120rpx); // 更柔和的模糊
-    opacity: 0.15; // 降低透明度
-    animation: gentleFloat 12s ease-in-out infinite; // 更慢的动画
-
-    &.orb-1 {
-      width: 500rpx;
-      height: 500rpx;
-      background: radial-gradient(
-        circle,
-        rgba(201, 166, 107, 0.25),
-        transparent
-      ); // 香槟金色
-      top: -150rpx;
-      right: -150rpx;
-      animation-delay: 0s;
-    }
-
-    &.orb-2 {
-      width: 400rpx;
-      height: 400rpx;
-      background: radial-gradient(
-        circle,
-        rgba(217, 167, 176, 0.2),
-        transparent
-      ); // 莫兰迪粉色
-      bottom: 15%;
-      left: -120rpx;
-      animation-delay: -4s;
-    }
-
-    &.orb-3 {
-      width: 350rpx;
-      height: 350rpx;
-      background: radial-gradient(
-        circle,
-        rgba(232, 196, 138, 0.18),
-        transparent
-      ); // 浅金色
-      bottom: -80rpx;
-      right: 18%;
-      animation-delay: -7s;
-    }
-  }
-
-  .grid-overlay {
-    position: absolute;
-    width: 100%;
-    height: 100%;
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-    background-size: 60rpx 60rpx;
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-30rpx) scale(1.05);
+    display: block;
   }
 }
 
@@ -626,103 +561,42 @@ async function completeNewUserGuide() {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: $space-3xl; // 更大的留白
+  padding: 0 $space-2xl calc($safe-area-bottom + $space-xl);
   box-sizing: border-box;
 }
 
-// 品牌区域 - 高级优雅风
+// 品牌区域 - 靠左对齐（图二设计）
 .brand-section {
-  text-align: center;
-  margin-bottom: $space-2xl; // 增加间距
-  animation: elegantFadeIn 1s $ease-elegant both;
-
-  .brand-logo {
-    width: 180rpx; // 稍大的Logo
-    height: 180rpx;
-    margin: 0 auto $space-xl;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    // 柔和光晕效果（香槟金色）
-    .logo-glow {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(
-        circle,
-        rgba(201, 166, 107, 0.2),
-        transparent
-      ); // 香槟金
-      border-radius: 50%;
-      animation: gentlePulse 3s $ease-in-out infinite;
-    }
-
-    .logo-icon {
-      font-size: 80rpx; // 稍大的图标
-      position: relative;
-      z-index: 1;
-      filter: drop-shadow(0 4rpx 12rpx rgba(201, 166, 107, 0.15)); // 轻微阴影
-    }
-  }
+  margin-top: 30vh;
+  margin-bottom: $space-2xl;
+  animation: elegantFadeIn 0.8s $ease-elegant both;
 
   .brand-name {
     display: block;
-    font-family: $font-family-display; // 使用衬线字体
-    font-size: $font-size-display;
+    font-family: $font-family-display;
+    font-size: 72rpx;
     font-weight: $font-weight-bold;
     color: $text-primary;
-    margin-bottom: $space-sm;
-    letter-spacing: 6rpx; // 增加字间距（更高级）
-    text-transform: uppercase; // 大写（可选，更显高端）
+    margin-bottom: $space-md;
+    letter-spacing: 2rpx;
+    line-height: 1.2;
   }
 
   .brand-slogan {
     display: block;
     font-size: $font-size-body-lg;
-    font-weight: $font-weight-medium; // 中等字重（更清晰）
-    letter-spacing: $letter-spacing-wider; // 加宽字间距（优雅感）
-    margin-bottom: $space-md;
-    background: linear-gradient(
-      135deg,
-      $primary-solid 0%,
-      $accent-solid 50%,
-      $primary-solid 100%
-    ); // 香槟金→莫兰迪粉渐变
-    -webkit-background-clip: text; // iOS Safari 兼容
-    -webkit-text-fill-color: transparent; // 渐变文字效果
-    background-clip: text;
-    animation: sloganShimmer 4s ease-in-out infinite; // 微光动画
+    font-weight: $font-weight-light;
+    color: $text-secondary;
+    letter-spacing: 2rpx;
+    margin-bottom: $space-lg;
   }
 
-  @keyframes sloganShimmer {
-    0%,
-    100% {
-      opacity: 0.9;
-      filter: brightness(1);
-    }
-    50% {
-      opacity: 1;
-      filter: brightness(1.15); // 微微提亮
-    }
-  }
-
-  // 品牌装饰线（香槟金色渐变）
+  // 金色装饰线（图片）
   .brand-line {
-    width: 140rpx; // 稍长
-    height: 3rpx; // 更细
-    background: linear-gradient(
-      90deg,
-      transparent,
-      $primary-solid,
-      transparent
-    ); // 香槟金
-    margin: 0 auto;
-    border-radius: 2rpx;
-    opacity: 0.8; // 略透明
+    width: 120rpx;
+    height: 16rpx;
+    display: block;
+    margin-top: $space-xs;
   }
 }
 
@@ -751,82 +625,27 @@ async function completeNewUserGuide() {
   }
 }
 
-// 柔和脉冲（替代原来的强脉冲）
-@keyframes gentlePulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.15; // 更透明
-  }
-  50% {
-    transform: scale(1.08); // 更小的缩放
-    opacity: 0.25;
-  }
-}
-
-// 轻柔浮动（用于背景光晕）
-@keyframes gentleFloat {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(30rpx, -20rpx) scale(1.02);
-  }
-  66% {
-    transform: translate(-20rpx, 15rpx) scale(0.98);
-  }
-}
-
-// 授权卡片 - 高级卡片设计
+// 授权卡片 - 居中设计
 .auth-card-wrapper {
   width: 100%;
-  max-width: 620rpx; // 稍宽
-  animation: elegantSlideUp 1s $ease-elegant 0.3s both; // 更优雅的入场
+  max-width: 620rpx;
+  margin: 0 auto;
+  animation: elegantSlideUp 0.8s $ease-elegant 0.2s both;
 }
 
 .auth-card {
-  background: rgba(255, 255, 255, 0.95); // 近乎纯白，高质感
-  backdrop-filter: blur(40rpx); // 更强的模糊
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(40rpx);
   -webkit-backdrop-filter: blur(40rpx);
-  border: 1rpx solid rgba(201, 166, 107, 0.15); // 香槟金色细边框
+  border: 1rpx solid rgba(201, 166, 107, 0.15);
   border-radius: $radius-2xl;
-  padding: $space-2xl $space-xl; // 更大的内边距
-  box-shadow: $shadow-modal; // 使用新的柔和阴影
+  padding: $space-xl $space-xl $space-lg;
+  box-shadow: $shadow-modal;
   position: relative;
   overflow: hidden;
-  transition:
-    transform $duration-normal $ease-standard,
-    box-shadow $duration-normal $ease-standard;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.1) 0%,
-      rgba(255, 255, 255, 0.02) 100%
-    );
-    pointer-events: none;
-  }
-
-  .card-glow {
-    position: absolute;
-    width: 200rpx;
-    height: 200rpx;
-    background: radial-gradient(circle, rgba(102, 126, 234, 0.15), transparent);
-    top: -60rpx;
-    right: -60rpx;
-    border-radius: 50%;
-    pointer-events: none;
-  }
 
   &.card-loading {
-    border-color: rgba(102, 126, 234, 0.3);
+    border-color: rgba(201, 166, 107, 0.4);
   }
 
   &.card-error {
@@ -859,120 +678,20 @@ async function completeNewUserGuide() {
   }
 }
 
-// 用户信息展示区
-.user-info-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 180rpx;
-  margin-bottom: $space-xl;
-  position: relative;
-  z-index: 1;
-
-  .avatar-placeholder {
-    width: 140rpx;
-    height: 140rpx;
-    border-radius: 50%;
-    background: linear-gradient(
-      135deg,
-      rgba(102, 126, 234, 0.2),
-      rgba(118, 75, 162, 0.2)
-    );
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-
-    .avatar-icon {
-      font-size: 64rpx;
-      opacity: 0.7;
-    }
-
-    .avatar-ring {
-      position: absolute;
-      width: 100%;
-      height: 100%;
-      border: 2rpx solid rgba(102, 126, 234, 0.3);
-      border-radius: 50%;
-      animation: ring-pulse 2s ease-in-out infinite;
-    }
-  }
-
-  @keyframes ring-pulse {
-    0%,
-    100% {
-      transform: scale(1);
-      opacity: 0.3;
-    }
-    50% {
-      transform: scale(1.08);
-      opacity: 0.6;
-    }
-  }
-
-  .loading-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: $space-md;
-
-    .loading-spinner {
-      width: 60rpx;
-      height: 60rpx;
-      border: 4rpx solid rgba(102, 126, 234, 0.2);
-      border-top-color: $primary-solid;
-      border-radius: 50%;
-      animation: spin 1s linear infinite;
-    }
-
-    .loading-text {
-      font-size: $font-size-body_sm;
-      color: $text-secondary;
-    }
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  .error-state {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: $space-sm;
-
-    .error-icon {
-      font-size: 56rpx;
-    }
-
-    .error-text {
-      font-size: $font-size-body_sm;
-      color: $color-danger;
-      text-align: center;
-      max-width: 400rpx;
-    }
-  }
-}
-
 // 操作按钮区域
 .action-buttons {
-  margin-bottom: $space-lg;
+  margin-bottom: $space-md;
   position: relative;
   z-index: 1;
 
-  // 微信登录按钮 - 高级轻奢风格
+  // 微信登录按钮 - 圆角矩形（图片背景层）
   .wechat-login-btn {
     width: 100%;
-    height: $button-height-lg; // 使用新的标准高度
-    background: linear-gradient(
-      135deg,
-      $wechat-green 0%,
-      $wechat-green-light 100%
-    ); // 微信绿色（保留）
-    border-radius: 50rpx; // 近胶囊形，更精致
-    border: none;
+    height: 96rpx;
+    background: transparent;
+    border-radius: 24rpx;
+    border: none !important;
+    outline: none !important;
     color: #fff;
     font-size: $font-size-h4;
     font-weight: $font-weight-semibold;
@@ -981,92 +700,114 @@ async function completeNewUserGuide() {
     justify-content: center;
     position: relative;
     overflow: hidden;
-    transition:
-      transform $duration-normal $ease-standard,
-      box-shadow $duration-normal $ease-standard,
-      opacity $duration-normal $ease-standard;
-    box-shadow: $shadow-button; // 使用新的香槟金阴影系统
+    padding: 0;
+    line-height: 1;
 
-    // 移除小程序 button 默认的 ::after 边框
+    // 按钮背景图片层（绝对定位铺满）
+    .btn-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    // 覆盖小程序 button[disabled] 默认灰色文字和背景
+    &[disabled] {
+      color: #fff !important;
+      background: transparent !important;
+    }
+    transition: transform $duration-fast $ease-standard;
+
     &::after {
       display: none;
+      border: none !important;
     }
 
     &:active {
-      transform: scale(0.98) translateY(2rpx); // 更细腻的点击反馈
-      box-shadow: $shadow-button-hover;
+      transform: scale(0.98);
     }
 
     &.btn-disabled {
-      opacity: 0.5; // 更透明
-      cursor: not-allowed;
-      filter: grayscale(20%); // 轻微灰化
+      opacity: 1;
+      filter: brightness(0.92);
     }
 
     .btn-content {
       display: flex;
       align-items: center;
-      gap: $space-sm;
       position: relative;
       z-index: 1;
+      gap: $space-md;
 
       .wechat-btn-icon {
-        font-size: $icon-size-lg; // 使用标准图标尺寸
+        width: 40rpx;
+        height: 40rpx;
+        flex-shrink: 0;
       }
 
       .wechat-btn-text {
-        letter-spacing: 3rpx; // 增加字间距
-        font-weight: $font-weight-semibold;
+        letter-spacing: 2rpx;
+        font-weight: $font-weight-medium;
       }
-    }
-
-    // 高光扫过效果（更精致）
-    .btn-shine {
-      position: absolute;
-      top: 0;
-      left: -150%; // 从更远的位置开始
-      width: 60%;
-      height: 100%;
-      background: linear-gradient(
-        90deg,
-        transparent,
-        rgba(255, 255, 255, 0.25),
-        // 降低透明度
-        transparent
-      );
-      animation: shimmerSlide 4s $ease-in-out infinite; // 改为持续动画
     }
   }
 
-  // 加载状态按钮
+  // 加载状态按钮 - 与主按钮样式一致（图片背景层）
   .loading-btn {
     width: 100%;
-    height: $button-height-lg;
-    background: linear-gradient(
-      135deg,
-      rgba(201, 166, 107, 0.15),
-      rgba(217, 167, 176, 0.15)
-    ); // 香槟金+粉色
-    border-radius: 50rpx;
-    border: 2rpx solid rgba(201, 166, 107, 0.25);
-    color: $primary-solid; // 香槟金色文字
-    font-size: $font-size-body_lg;
+    height: 96rpx;
+    background: transparent;
+    border-radius: 24rpx;
+    border: none !important;
+    outline: none !important;
+    color: #fff;
+    font-size: $font-size-h4;
     display: flex;
     align-items: center;
     justify-content: center;
+    position: relative;
+    overflow: hidden;
+    padding: 0;
+    line-height: 1;
+
+    .btn-bg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    // 覆盖小程序 button[disabled] 默认灰色文字和背景
+    &[disabled] {
+      color: #fff !important;
+      background: transparent !important;
+    }
+
+    &::after {
+      display: none;
+      border: none !important;
+    }
 
     .btn-loading-content {
       display: flex;
       align-items: center;
-      gap: $space-sm;
+      gap: $space-md;
+      position: relative;
+      z-index: 1;
 
       .mini-spinner {
-        width: 36rpx;
-        height: 36rpx;
-        border: 3rpx solid rgba(201, 166, 107, 0.25);
-        border-top-color: $primary-solid; // 香槟金色旋转边框
+        width: 32rpx;
+        height: 32rpx;
+        border: 3rpx solid rgba(255, 255, 255, 0.35);
+        border-top-color: #fff;
         border-radius: 50%;
-        animation: elegantSpin 1.2s $ease-in-out infinite;
+        animation: elegantSpin 1s linear infinite;
       }
     }
   }
@@ -1075,28 +816,30 @@ async function completeNewUserGuide() {
 // 协议提示
 .agreement-hint {
   display: flex;
-  align-items: flex-start;
-  gap: $space-xs;
+  align-items: center;
+  gap: $space-sm;
   position: relative;
   z-index: 1;
 
   .checkbox-wrapper {
     flex-shrink: 0;
-    padding-top: 4rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .custom-checkbox {
     width: 32rpx;
     height: 32rpx;
-    border: 2rpx solid rgba(255, 255, 255, 0.3);
-    border-radius: 6rpx;
+    border: 2rpx solid $border-normal;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: #fff;
     transition:
       background 0.2s ease,
       border-color 0.2s ease;
-    background: rgba(255, 255, 255, 0.05);
 
     &.checked {
       background: $primary-solid;
@@ -1104,20 +847,30 @@ async function completeNewUserGuide() {
 
       .check-mark {
         color: #fff;
-        font-size: 20rpx;
+        font-size: 22rpx;
         font-weight: bold;
+        line-height: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
+        text-align: center;
+        // 修正 ✓ 字符视觉偏移
+        padding-bottom: 2rpx;
+        box-sizing: border-box;
       }
     }
   }
 
   .agreement-text {
     flex: 1;
-    font-size: $font-size-tiny;
+    font-size: 24rpx;
     color: $text-muted;
-    line-height: 1.5;
+    line-height: 1.6;
 
     .link {
-      color: $primary-light;
+      color: $primary-solid;
       text-decoration: underline;
     }
   }
@@ -1265,17 +1018,20 @@ async function completeNewUserGuide() {
 
       .wechat-auth-btn {
         width: 100%;
-        height: $button-height-lg; // 标准高度
+        height: $button-height-lg;
         background: linear-gradient(
           135deg,
-          $wechat-green 0%,
-          $wechat-green-light 100%
-        ) !important;
-        border-radius: 50rpx; // 近胶囊形
-        border: none !important;
+          #D4B678 0%,
+          $primary-solid 50%,
+          #B8935A 100%
+        ) !important; // 香槟金渐变
+        border-radius: 50rpx;
+        border: 1rpx solid rgba(255, 255, 255, 0.35) !important;
         position: relative;
         overflow: hidden;
-        box-shadow: $shadow-button; // 柔和阴影
+        box-shadow:
+          0 8rpx 24rpx rgba(201, 166, 107, 0.35),
+          inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 
         &::after {
           display: none !important;
@@ -1295,10 +1051,12 @@ async function completeNewUserGuide() {
             display: flex;
             align-items: center;
             justify-content: center;
+          }
 
-            .wechat-icon-symbol {
-              font-size: $icon-size-lg;
-            }
+          .wechat-icon-symbol {
+            width: 48rpx;
+            height: 48rpx;
+            flex-shrink: 0;
           }
 
           .auth-btn-label {
@@ -1564,35 +1322,40 @@ async function completeNewUserGuide() {
 }
 
 // 底部信息 - 高级轻奢风格
+// 底部信息 - 装饰线 + 文字 + 装饰线（图二设计）
 .footer-info {
-  margin-top: $space-2xl; // 更大的间距
+  margin-top: auto;
+  padding-top: $space-3xl;
   text-align: center;
-  animation: elegantFadeIn 1.2s $ease-elegant 0.6s both; // 延迟入场
+  animation: elegantFadeIn 1s $ease-elegant 0.5s both;
 
-  .footer-brand {
-    display: block;
-    font-family: $font-family-display; // 衬线字体（优雅感）
-    font-size: $font-size-body_sm; // 稍大一点（更易读）
-    font-weight: $font-weight-medium; // 中等字重
-    color: $primary-solid; // 使用香槟金色
-    letter-spacing: $letter-spacing-wider; // 加宽字间距
-    margin-bottom: $space-xs;
-    background: linear-gradient(
-      90deg,
-      $primary-solid 0%,
-      $accent-light 100%
-    ); // 香槟金→浅粉渐变
-    -webkit-background-clip: text; // iOS Safari 兼容
-    -webkit-text-fill-color: transparent; // 渐变文字效果
-    background-clip: text;
-    opacity: 0.85; // 适度透明度
+  .footer-slogan-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: $space-lg;
+    margin-bottom: $space-md;
+
+    .footer-line {
+      width: 88rpx;
+      height: 10rpx;
+      flex-shrink: 0;
+    }
+
+    .footer-brand {
+      font-size: $font-size-body_sm;
+      font-weight: $font-weight-light;
+      color: $text-secondary;
+      letter-spacing: 2rpx;
+    }
   }
 
   .version-info {
     .version-text {
       font-size: $font-size-tiny;
-      color: rgba(142, 133, 121, 0.4); // 暖灰色调（替代纯白）
+      color: $text-tertiary;
       letter-spacing: 1rpx;
+      opacity: 0.6;
     }
   }
 }
@@ -1654,7 +1417,7 @@ async function completeNewUserGuide() {
 
       &:focus {
         border-color: $primary-solid;
-        background: rgba(102, 126, 234, 0.05);
+        background: rgba(201, 166, 107, 0.06);
       }
     }
   }
@@ -1691,7 +1454,7 @@ async function completeNewUserGuide() {
       &.primary {
         background: linear-gradient(135deg, $primary-solid, $primary-dark);
         color: #fff;
-        box-shadow: 0 4rpx 16rpx rgba(102, 126, 234, 0.3);
+        box-shadow: 0 4rpx 16rpx rgba(201, 166, 107, 0.35);
 
         &:active {
           transform: scale(0.98);

@@ -30,12 +30,11 @@ class CourseTypeRepository(TenantAwareRepository[CourseType]):
             base_query = base_query.where(CourseType.status == status)
             count_query = count_query.where(CourseType.status == status)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(CourseType.tenant_id == tenant_id)
-            count_query = count_query.where(CourseType.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(CourseType.tenant_id == tenant_id)
+        count_query = count_query.where(CourseType.tenant_id == tenant_id)
 
         base_query = base_query.order_by(CourseType.sort_order.asc(), CourseType.created_at.desc())
 
@@ -66,11 +65,10 @@ class CourseTypeRepository(TenantAwareRepository[CourseType]):
         if exclude_id:
             query = query.where(CourseType.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseType.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseType.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0
@@ -95,11 +93,10 @@ class CourseTypeRepository(TenantAwareRepository[CourseType]):
         if exclude_id:
             query = query.where(CourseType.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseType.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseType.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0
@@ -113,11 +110,10 @@ class CourseTypeRepository(TenantAwareRepository[CourseType]):
         """通过代码获取课程类型"""
         query = select(CourseType).where(CourseType.code == code)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseType.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseType.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -137,11 +133,10 @@ class CourseTypeRepository(TenantAwareRepository[CourseType]):
             )
         )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Course.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Course.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar() or 0
@@ -166,12 +161,11 @@ class CourseCategoryRepository(TenantAwareRepository[CourseCategory]):
             base_query = base_query.where(CourseCategory.status == status)
             count_query = count_query.where(CourseCategory.status == status)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(CourseCategory.tenant_id == tenant_id)
-            count_query = count_query.where(CourseCategory.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(CourseCategory.tenant_id == tenant_id)
+        count_query = count_query.where(CourseCategory.tenant_id == tenant_id)
 
         base_query = base_query.order_by(
             CourseCategory.sort_order.asc(), CourseCategory.created_at.desc()
@@ -204,11 +198,10 @@ class CourseCategoryRepository(TenantAwareRepository[CourseCategory]):
         if exclude_id:
             query = query.where(CourseCategory.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseCategory.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseCategory.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0
@@ -233,11 +226,10 @@ class CourseCategoryRepository(TenantAwareRepository[CourseCategory]):
         if exclude_id:
             query = query.where(CourseCategory.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseCategory.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseCategory.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0
@@ -251,11 +243,10 @@ class CourseCategoryRepository(TenantAwareRepository[CourseCategory]):
         """通过代码获取舞蹈分类"""
         query = select(CourseCategory).where(CourseCategory.code == code)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(CourseCategory.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(CourseCategory.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -275,11 +266,10 @@ class CourseCategoryRepository(TenantAwareRepository[CourseCategory]):
             )
         )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Course.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Course.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar() or 0
@@ -331,12 +321,11 @@ class CourseRepository(TenantAwareRepository[Course]):
             base_query = base_query.where(Course.course_type_code == course_type_code)
             count_query = count_query.where(Course.course_type_code == course_type_code)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(Course.tenant_id == tenant_id)
-            count_query = count_query.where(Course.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(Course.tenant_id == tenant_id)
+        count_query = count_query.where(Course.tenant_id == tenant_id)
 
         base_query = base_query.order_by(Course.created_at.desc())
 
@@ -371,11 +360,10 @@ class CourseRepository(TenantAwareRepository[Course]):
         if exclude_id:
             query = query.where(Course.id != exclude_id)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Course.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Course.tenant_id == tenant_id)
 
         result = await db.execute(query)
         count = result.scalar() or 0

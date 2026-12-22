@@ -3,14 +3,27 @@
     <div class="page-header">
       <h2>排期管理</h2>
       <div style="display: flex; gap: 8px; align-items: center">
+        <el-segmented
+          v-model="viewMode"
+          :options="[
+            { label: '列表', value: 'list' },
+            { label: '日历', value: 'calendar' },
+          ]"
+          size="default"
+        />
         <el-button type="primary" @click="showCreateDialog"> 新增 </el-button>
-        <el-button type="danger" :disabled="selectedRows.length === 0" @click="handleBatchDelete">
+        <el-button
+          v-if="viewMode === 'list'"
+          type="danger"
+          :disabled="selectedRows.length === 0"
+          @click="handleBatchDelete"
+        >
           批量删除
         </el-button>
       </div>
     </div>
 
-    <div class="filter-bar">
+    <div v-if="viewMode === 'list'" class="filter-bar">
       <el-input
         v-model="courseNameFilter"
         placeholder="搜索课程名称"
@@ -46,7 +59,7 @@
         <el-option label="已取消" value="cancelled" />
         <el-option label="已完成" value="finished" />
       </el-select>
-      <div style="width: 240px">
+      <div v-if="viewMode === 'list'" style="width: 240px">
         <el-date-picker
           v-model="dateRange"
           type="daterange"
@@ -68,7 +81,7 @@
     </div>
 
     <el-table
-      v-else
+      v-if="!loadError && viewMode === 'list'"
       v-loading="loading"
       :data="schedules"
       stripe
@@ -107,9 +120,9 @@
         <template #default="{ row }">
           <el-progress
             :percentage="row.capacity ? Math.round((row.booked_count / row.capacity) * 100) : 0"
-            :color="row.booked_count >= row.capacity ? '#f56c6c' : '#667eea'"
+            :color="row.booked_count >= row.capacity ? '#d4847a' : '#c9a66b'"
           />
-          <span style="font-size: 12px; color: #909399"
+          <span style="font-size: 12px; color: #8e8579"
             >{{ row.booked_count }}/{{ row.capacity }}</span
           >
         </template>
@@ -148,7 +161,7 @@
       </el-table-column>
     </el-table>
 
-    <div class="pagination-wrapper">
+    <div v-if="viewMode === 'list'" class="pagination-wrapper">
       <el-pagination
         background
         layout="total, prev, pager, next"
@@ -157,6 +170,110 @@
         :current-page="page"
         @current-change="handlePageChange"
       />
+    </div>
+
+    <!-- 日历视图：周历卡片 -->
+    <div v-if="!loadError && viewMode === 'calendar'" class="calendar-view" v-loading="loading">
+      <div class="calendar-toolbar">
+        <div class="calendar-nav">
+          <el-button size="small" @click="prevWeek">‹</el-button>
+          <span class="calendar-week-label">{{ weekLabel }}</span>
+          <el-button size="small" @click="nextWeek">›</el-button>
+          <el-button size="small" link @click="goToday">本周</el-button>
+        </div>
+        <div class="calendar-legend">
+          <span v-for="item in legendItems" :key="item.label" class="legend-item">
+            <span class="legend-dot" :style="{ background: item.color }"></span>
+            {{ item.label }}
+          </span>
+        </div>
+      </div>
+
+      <!-- 日历滚动容器：表头 sticky top + 时间轴 sticky left -->
+      <div ref="calendarGridRef" class="calendar-scroll">
+        <!-- 固定表头行 -->
+        <div class="calendar-header">
+          <div class="calendar-corner"></div>
+          <div class="calendar-day-cols">
+            <div
+              v-for="(day, di) in weekDays"
+              :key="di"
+              class="calendar-day-head"
+              :class="{ today: day.isToday }"
+            >
+              <div class="calendar-weekday">{{ day.weekday }}</div>
+              <div class="calendar-date" :class="{ today: day.isToday }">{{ day.date }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 内容区：时间轴 + 7天 -->
+        <div class="calendar-body">
+          <div class="calendar-time-col">
+            <div v-for="h in timeSlots" :key="h" class="calendar-hour">
+              {{ h }}:00
+            </div>
+          </div>
+          <div class="calendar-day-cols">
+            <div
+              v-for="(day, di) in weekDays"
+              :key="di"
+              class="calendar-day-col"
+              :class="{ today: day.isToday }"
+            >
+              <div class="calendar-day-body">
+                <div v-for="h in timeSlots" :key="h" class="calendar-hour-cell"></div>
+                <el-tooltip
+                  v-for="(item, ei) in eventsByDay[di]"
+                  :key="ei"
+                  placement="top"
+                  :show-after="300"
+                >
+                  <template #content>
+                    <div style="font-size: 12px; line-height: 1.6">
+                      <div style="font-weight: 600; margin-bottom: 2px">{{ getCourseName(item.event.course_id) }}</div>
+                      <div>{{ formatTime(item.event.start_at) }} – {{ formatTime(item.event.end_at) }}</div>
+                      <div>{{ getTeacherName(item.event.teacher_id) }}<span v-if="item.event.classroom_id"> · {{ getClassroomName(item.event.classroom_id) }}</span></div>
+                      <div>预约 {{ item.event.booked_count }}/{{ item.event.capacity }}</div>
+                    </div>
+                  </template>
+                  <div
+                    class="calendar-event"
+                    :class="[eventStatusClass(item.event), { 'is-compact': item.totalTracks > 1 }]"
+                    :style="eventStyle(item)"
+                    @click="handleEventClick(item.event)"
+                  >
+                    <div class="calendar-event-time">{{ formatTime(item.event.start_at) }}–{{ formatTime(item.event.end_at) }}</div>
+                    <div class="calendar-event-name">{{ getCourseName(item.event.course_id) }}</div>
+                    <div v-if="item.totalTracks === 1" class="calendar-event-meta">
+                      <span>{{ getTeacherName(item.event.teacher_id) }}</span>
+                      <span v-if="item.event.classroom_id">· {{ getClassroomName(item.event.classroom_id) }}</span>
+                    </div>
+                    <div v-if="item.totalTracks === 1" class="calendar-event-foot">
+                      <div class="calendar-event-bar">
+                        <div
+                          class="calendar-event-bar-fill"
+                          :style="{
+                            width:
+                              item.event.capacity > 0
+                                ? Math.min(100, Math.round((item.event.booked_count / item.event.capacity) * 100)) + '%'
+                                : '0%',
+                            background: item.event.booked_count >= item.event.capacity ? '#d4847a' : '#c9a66b',
+                          }"
+                        ></div>
+                      </div>
+                      <span class="calendar-event-count">{{ item.event.booked_count }}/{{ item.event.capacity }}</span>
+                    </div>
+                    <span v-if="item.event.booked_count >= item.event.capacity" class="calendar-event-full">满</span>
+                  </div>
+                </el-tooltip>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="calendarEvents.length === 0" class="calendar-empty">本周暂无排期</div>
     </div>
 
     <el-dialog
@@ -486,7 +603,7 @@ import {
 } from '@dance-saas/api-client'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { registerNotifyRefresh } from '@/utils/notify-sync'
 
 const loading = ref(false)
@@ -502,6 +619,222 @@ const teacherFilter = ref<number | null>(null)
 const courseNameFilter = ref('')
 const statusFilter = ref<string | null>(null)
 const selectedRows = ref<Schedule[]>([])
+
+// 视图模式：list / calendar
+const viewMode = ref<'list' | 'calendar'>('list')
+const calendarGridRef = ref<HTMLElement | null>(null)
+
+// 周历：当前周的周一（00:00:00）
+const weekStart = ref<Date>(getMondayOfWeek(new Date()))
+
+function getMondayOfWeek(d: Date): Date {
+  const date = new Date(d)
+  date.setHours(0, 0, 0, 0)
+  const day = date.getDay() // 0=Sun ... 6=Sat
+  const diff = day === 0 ? -6 : 1 - day // 周一为一周起点
+  date.setDate(date.getDate() + diff)
+  return date
+}
+
+const WEEKDAY_LABELS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+
+const weekDays = computed(() => {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart.value)
+    d.setDate(d.getDate() + i)
+    return {
+      date: `${d.getMonth() + 1}/${d.getDate()}`,
+      weekday: WEEKDAY_LABELS[i],
+      isToday: d.getTime() === today.getTime(),
+      ts: d.getTime(),
+    }
+  })
+})
+
+const weekLabel = computed(() => {
+  const start = weekStart.value
+  const end = new Date(start)
+  end.setDate(end.getDate() + 6)
+  return `${start.getMonth() + 1}月${start.getDate()}日 — ${end.getMonth() + 1}月${end.getDate()}日`
+})
+
+// 时间轴：09:00 - 21:00（每小时一格，共 12 格）
+const CAL_START_HOUR = 9
+const CAL_END_HOUR = 21
+const timeSlots = computed(() =>
+  Array.from({ length: CAL_END_HOUR - CAL_START_HOUR }, (_, i) => CAL_START_HOUR + i)
+)
+
+// 当前周的排期（按 weekStart 过滤）
+const calendarEvents = computed(() => {
+  const startTs = weekStart.value.getTime()
+  const endTs = startTs + 7 * 86400000
+  return schedules.value.filter(s => {
+    const ts = new Date(s.start_at).getTime()
+    return ts >= startTs && ts < endTs
+  })
+})
+
+// 按星期几分组，并对同一天内时间重叠的事件分轨（track），避免重叠挤压
+interface TrackedEvent {
+  event: Schedule
+  track: number
+  totalTracks: number
+}
+
+const eventsByDay = computed<TrackedEvent[][]>(() => {
+  const groups: TrackedEvent[][] = [[], [], [], [], [], [], []]
+  for (const ev of calendarEvents.value) {
+    const d = new Date(ev.start_at)
+    let dayIdx = d.getDay() - 1 // 周一=0
+    if (dayIdx < 0) dayIdx = 6 // 周日=6
+    groups[dayIdx].push({ event: ev, track: 0, totalTracks: 1 })
+  }
+
+  // 每天内：按开始时间排序，贪心分轨
+  for (const day of groups) {
+    day.sort((a, b) => +new Date(a.event.start_at) - +new Date(b.event.start_at))
+    // 每个 track 记录该轨最后一个事件的结束时间
+    const trackEnds: number[] = []
+    for (const item of day) {
+      const start = +new Date(item.event.start_at)
+      // 找第一个结束时间 <= 当前开始的 track
+      let placed = -1
+      for (let i = 0; i < trackEnds.length; i++) {
+        if (trackEnds[i] <= start) {
+          placed = i
+          break
+        }
+      }
+      if (placed >= 0) {
+        item.track = placed
+        trackEnds[placed] = +new Date(item.event.end_at)
+      } else {
+        item.track = trackEnds.length
+        trackEnds.push(+new Date(item.event.end_at))
+      }
+    }
+    const total = trackEnds.length
+    for (const item of day) item.totalTracks = total
+  }
+  return groups
+})
+
+// 课程颜色映射（按 course_id 取模）
+const COURSE_COLORS = ['#c9a66b', '#7cb986', '#d4a76a', '#736b60', '#d4847a', '#8a7db8']
+function courseColor(courseId: number) {
+  return COURSE_COLORS[courseId % COURSE_COLORS.length]
+}
+
+const legendItems = computed(() => {
+  const seen = new Set<number>()
+  const items: { label: string; color: string }[] = []
+  for (const ev of calendarEvents.value) {
+    if (!seen.has(ev.course_id)) {
+      seen.add(ev.course_id)
+      items.push({ label: getCourseName(ev.course_id), color: courseColor(ev.course_id) })
+    }
+  }
+  return items
+})
+
+// 事件在日历中的样式：top + height + 分轨 left/width
+const HOUR_HEIGHT = 60 // px
+function eventStyle(item: TrackedEvent) {
+  const { event: ev, track, totalTracks } = item
+  const start = new Date(ev.start_at)
+  const end = new Date(ev.end_at)
+  const startMin = start.getHours() * 60 + start.getMinutes()
+  const endMin = end.getHours() * 60 + end.getMinutes()
+  const offsetMin = startMin - CAL_START_HOUR * 60
+  const top = (offsetMin / 60) * HOUR_HEIGHT
+  const height = Math.max(40, ((endMin - startMin) / 60) * HOUR_HEIGHT - 4)
+  // 分轨：同一天重叠的事件并排显示，各占 1/n 宽度
+  const colWidth = 100 / totalTracks
+  const left = track * colWidth
+  return {
+    top: `${top}px`,
+    height: `${height}px`,
+    left: `calc(${left}% + 4px)`,
+    width: `calc(${colWidth}% - 8px)`,
+    borderLeftColor: courseColor(ev.course_id),
+  }
+}
+
+function eventStatusClass(ev: Schedule) {
+  if (ev.display_status === 3) return 'is-cancelled'
+  if (ev.display_status === 4) return 'is-finished'
+  if (ev.display_status === 2) return 'is-ongoing'
+  return ''
+}
+
+function prevWeek() {
+  const d = new Date(weekStart.value)
+  d.setDate(d.getDate() - 7)
+  weekStart.value = d
+}
+function nextWeek() {
+  const d = new Date(weekStart.value)
+  d.setDate(d.getDate() + 7)
+  weekStart.value = d
+}
+function goToday() {
+  weekStart.value = getMondayOfWeek(new Date())
+}
+
+function handleEventClick(ev: Schedule) {
+  // 日历视图点击事件：打开学员列表（同列表页"学员"按钮）
+  showStudents(ev)
+}
+
+// 视图切换 / 周切换时重新拉取对应范围的排期
+watch(
+  () => [viewMode.value, weekStart.value] as const,
+  () => {
+    if (viewMode.value === 'calendar') {
+      const start = weekStart.value
+      const end = new Date(start)
+      end.setDate(end.getDate() + 6)
+      dateRange.value = [start, end]
+      pageSize.value = 200
+      page.value = 1
+      fetchSchedules()
+    } else {
+      dateRange.value = []
+      pageSize.value = 10
+      page.value = 1
+      fetchSchedules()
+    }
+  }
+)
+
+// 日历数据加载后，自动滚动到第一个排期的时间位置（避免用户只看到顶部空白）
+watch(
+  () => calendarEvents.value.length,
+  () => {
+    if (viewMode.value !== 'calendar' || calendarEvents.value.length === 0) return
+    nextTick(() => {
+      const grid = calendarGridRef.value
+      if (!grid) return
+      // 找到本周最早排期的开始小时，计算应滚动到的 top
+      let earliestMin = Infinity
+      for (const ev of calendarEvents.value) {
+        const start = new Date(ev.start_at)
+        const m = start.getHours() * 60 + start.getMinutes()
+        if (m < earliestMin) earliestMin = m
+      }
+      if (earliestMin === Infinity) return
+      const offsetMin = earliestMin - CAL_START_HOUR * 60
+      // 让最早排期出现在日历可视区上部（约 25% 处）
+      const viewportH = grid.clientHeight
+      const eventTop = (offsetMin / 60) * HOUR_HEIGHT
+      const targetTop = Math.max(0, eventTop - viewportH * 0.15)
+      grid.scrollTo({ top: targetTop, behavior: 'auto' })
+    })
+  }
+)
 
 const courses = ref<{ id: number; name: string; duration_minutes: number }[]>([])
 const teachers = ref<{ id: number; nickname: string | null; phone: string }[]>([])
@@ -1044,9 +1377,12 @@ function updateBatchEndTime() {
   }
 }
 
-async function generatePreview() {
+async function generatePreview(silent = false) {
   const valid = await batchFormRef.value?.validate().catch(() => false)
-  if (!valid) return
+  if (!valid) {
+    if (!silent) ElMessage.error('请填写完整信息')
+    return
+  }
 
   const { course_id, dateRange, weekdays, startTime, teacher_id, classroom_id, capacity } =
     batchForm.value
@@ -1059,7 +1395,7 @@ async function generatePreview() {
     !startTime ||
     !teacher_id
   ) {
-    ElMessage.error('请填写完整信息')
+    if (!silent) ElMessage.error('请填写完整信息')
     return
   }
 
@@ -1093,12 +1429,35 @@ async function generatePreview() {
   }
 
   if (previews.length === 0) {
-    ElMessage.warning('在指定日期范围内没有符合条件的日期')
+    if (!silent) ElMessage.warning('在指定日期范围内没有符合条件的日期')
+    batchPreview.value = []
     return
   }
 
   batchPreview.value = previews
 }
+
+/** 生成预览后，表单关键字段变化时自动刷新预览 */
+let previewRefreshTimer: ReturnType<typeof setTimeout> | null = null
+watch(
+  () => [
+    batchForm.value.course_id,
+    batchForm.value.dateRange?.[0]?.getTime(),
+    batchForm.value.dateRange?.[1]?.getTime(),
+    batchForm.value.weekdays.join(','),
+    batchForm.value.startTime?.getTime(),
+    batchForm.value.teacher_id,
+    batchForm.value.classroom_id,
+    batchForm.value.capacity,
+  ],
+  () => {
+    if (batchPreview.value.length === 0) return
+    if (previewRefreshTimer) clearTimeout(previewRefreshTimer)
+    previewRefreshTimer = setTimeout(() => {
+      generatePreview(true)
+    }, 300)
+  }
+)
 
 async function handleBatchSubmit() {
   if (batchPreview.value.length === 0) {
@@ -1156,7 +1515,7 @@ onUnmounted(() => {
 }
 
 .search-icon:hover {
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .filter-bar :deep(.el-date-editor--daterange) {
@@ -1176,8 +1535,379 @@ onUnmounted(() => {
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
+}
+
+/* ============== 日历视图 ============== */
+.calendar-view {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 1px 0 rgba(26, 26, 26, 0.03);
+}
+
+/* ---- 工具栏 ---- */
+.calendar-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-nav :deep(.el-button) {
+  height: 30px;
+  width: 30px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.calendar-week-label {
+  font-family: var(--stage-serif);
+  font-size: 16px;
+  color: var(--ink);
+  min-width: 190px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+/* ---- 日历滚动容器 ---- */
+.calendar-scroll {
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  overflow: auto;
+  height: calc(100vh - 310px);
+  min-height: 300px;
+  background: var(--card);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) var(--card);
+}
+
+.calendar-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.calendar-scroll::-webkit-scrollbar-track {
+  background: var(--card);
+}
+
+.calendar-scroll::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 4px;
+}
+
+.calendar-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--el-color-primary);
+}
+
+/* ---- 固定表头行（sticky top） ---- */
+.calendar-header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line-2);
+  min-width: max-content;
+}
+
+.calendar-header .calendar-corner {
+  width: 56px;
+  flex-shrink: 0;
+  height: 48px;
+  position: sticky;
+  left: 0;
+  z-index: 4;
+  background: var(--paper);
+  border-right: 1px solid var(--line-2);
+}
+
+.calendar-header .calendar-day-cols {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.calendar-header .calendar-day-head {
+  flex: 1;
+  min-width: 150px;
+  height: 48px;
+  padding: 4px 8px;
+  text-align: center;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--paper);
+  box-sizing: border-box;
+}
+
+.calendar-header .calendar-day-head:last-child {
+  border-right: none;
+}
+
+.calendar-header .calendar-day-head.today {
+  background: rgba(201, 166, 107, 0.12);
+}
+
+.calendar-header .calendar-day-head.today .calendar-weekday {
+  color: var(--el-color-primary);
+  font-weight: 600;
+}
+
+/* ---- 内容区 ---- */
+.calendar-body {
+  display: flex;
+  min-width: max-content;
+}
+
+/* ---- 时间轴列（sticky left） ---- */
+.calendar-time-col {
+  width: 56px;
+  flex-shrink: 0;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--card);
+  border-right: 1px solid var(--line-2);
+}
+
+.calendar-hour {
+  height: 60px;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: var(--stage-mono);
+  text-align: right;
+  padding-right: 8px;
+  line-height: 60px;
+  border-bottom: 1px dashed var(--line);
+  box-sizing: border-box;
+}
+
+/* ---- 日期列 ---- */
+.calendar-day-cols {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.calendar-day-col {
+  flex: 1;
+  min-width: 150px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  box-sizing: border-box;
+}
+
+.calendar-day-col:last-child {
+  border-right: none;
+}
+
+.calendar-day-col.today {
+  background: rgba(201, 166, 107, 0.05);
+}
+
+/* ---- 日期表头 ---- */
+.calendar-weekday {
+  font-size: 10px;
+  color: var(--muted);
+  letter-spacing: 1px;
+  font-family: var(--stage-mono);
+}
+
+.calendar-date {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  font-family: var(--stage-mono);
+  display: inline-block;
+  margin: 2px auto 0;
+  line-height: 1.2;
+  padding: 0 4px;
+}
+
+.calendar-date.today {
+  color: var(--el-color-primary);
+  position: relative;
+}
+
+.calendar-date.today::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2px;
+  background: var(--el-color-primary);
+  border-radius: 1px;
+}
+
+/* ---- 日期内容区 ---- */
+.calendar-day-body {
+  position: relative;
+  flex: 1;
+}
+
+.calendar-hour-cell {
+  height: 60px;
+  border-bottom: 1px dashed var(--line);
+}
+
+/* ---- 事件卡片 ---- */
+.calendar-event {
+  position: absolute;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--el-color-primary);
+  border-radius: 6px;
+  padding: 6px 8px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 1px 1px 0 rgba(26, 26, 26, 0.05);
+  transition: box-shadow 0.15s, border-color 0.15s;
+  box-sizing: border-box;
+}
+
+.calendar-event:hover {
+  box-shadow: 2px 2px 0 rgba(26, 26, 26, 0.1);
+  border-color: var(--line-2);
+  z-index: 5;
+}
+
+.calendar-event.is-compact {
+  padding: 4px 6px;
+}
+
+.calendar-event.is-compact .calendar-event-time {
+  font-size: 9px;
+}
+
+.calendar-event.is-compact .calendar-event-name {
+  font-size: 11px;
+  margin: 1px 0 0;
+}
+
+.calendar-event-time {
+  font-size: 10px;
+  color: var(--muted);
+  font-family: var(--stage-mono);
+  line-height: 1.2;
+}
+
+.calendar-event-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+
+.calendar-event-meta {
+  font-size: 10px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.calendar-event-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.calendar-event-bar {
+  flex: 1;
+  height: 3px;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.calendar-event-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.calendar-event-count {
+  font-size: 10px;
+  color: var(--muted);
+  font-family: var(--stage-mono);
+}
+
+.calendar-event-full {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  background: var(--el-color-danger);
+  color: #fff;
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.calendar-event.is-cancelled {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.calendar-event.is-finished {
+  opacity: 0.6;
+  background: var(--paper-2);
+}
+
+.calendar-event.is-ongoing {
+  border-left-color: var(--el-color-success) !important;
+  background: rgba(124, 185, 134, 0.06);
+}
+
+.calendar-empty {
+  text-align: center;
+  padding: 48px 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 </style>

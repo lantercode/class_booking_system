@@ -336,15 +336,15 @@ AI 当前为 **规则引擎级别（L1.5）**，IntentRecognizer 使用关键词
 
 ## TODO / Known Issues
 
-- [ ] PERMISSION_CHECK_BYPASS 硬编码为 True，生产环境需改为 False
-- [ ] RateLimiterMiddleware 未在 main.py 全局注册（注释称 lifespan 动态添加，实际未实现）
+- [x] ~~PERMISSION_CHECK_BYPASS 硬编码为 True，生产环境需改为 False~~ 已修复：`core/config.py:144` 默认 `False`
+- [x] ~~RateLimiterMiddleware 未在 main.py 全局注册~~ 已修复：`main.py` 以 `path_limits` 注册（AI chat / 登录注册 / 微信登录）
 - [ ] RateLimiterMiddleware 仍使用 BaseHTTPMiddleware，存在 asyncio 冲突风险（TenantASGIMiddleware 已改用纯 ASGI 实现）
 - [ ] AI ai/auth/ 目录下的 middleware.py 为空（未实现）
 - [ ] AI rag/embedder.py 和 rag/retriever.py 目前是 stub（retriever 返回硬编码数据）
 - [ ] AI tools/ 目录下有多个文件（create_booking.py, cancel_booking.py 等），但 AgentRuntime 实际从 mcp_server.py 调用，tools/ 目录可能是未使用
 - [ ] 定时任务频率均为 5 分钟（开发环境），生产环境需要调整
 - [ ] Scheduler 的 auto_finish_expired_schedules 的 grace 时间配置与实际业务逻辑可能存在偏差
-- [ ] 前端 admin-web / miniapp / teacher-web 三个前端，teacher-web 在 apps/ 目录下不存在（只有 admin-web 和 miniapp）
-- [ ] packages/ 目录（monorepo 共享包）不存在
-- [ ] 部署中使用 `--no-frozen-lockfile` 可能导致部署版本不一致
-- [ ] alembic env.py 中的 session_factory 绑定方式需确认是否支持 async
+- [x] ~~前端 admin-web / miniapp / teacher-web 三个前端，teacher-web 在 apps/ 目录下不存在~~ 已过时：`apps/teacher-web` 存在
+- [x] ~~packages/ 目录（monorepo 共享包）不存在~~ 已过时：`packages/` 有 api-client / api-types / config / utils
+- [x] ~~部署中使用 `--no-frozen-lockfile` 可能导致部署版本不一致~~ 已修复（E-1）：deploy.yml 用 corepack 固定 pnpm 版本 + `--frozen-lockfile`
+- [x] ~~alembic env.py 中的 session_factory 绑定方式需确认是否支持 async~~ 已确认：`alembic/env.py` 使用 `async_engine_from_config` + `asyncio.run`

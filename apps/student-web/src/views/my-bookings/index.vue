@@ -222,7 +222,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .my-bookings-container {
   min-height: 100vh;
-  background: #f5f7fa;
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -232,19 +232,19 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+  background: var(--card);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
 
   .header-title {
     font-size: 16px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
   }
 }
 
 .tab-bar {
   display: flex;
-  background: #fff;
+  background: var(--card);
   margin: 16px 16px 0;
   border-radius: 12px;
   padding: 4px;
@@ -262,7 +262,7 @@ onMounted(() => {
     position: relative;
 
     &.active {
-      background: #409eff;
+      background: var(--el-color-primary);
       color: #fff;
       font-weight: 500;
     }
@@ -282,17 +282,17 @@ onMounted(() => {
 .error-wrapper,
 .empty-wrapper {
   padding: 60px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
 }
 
 .booking-card {
   display: flex;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
   overflow: hidden;
   margin-bottom: 12px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+  box-shadow: 2px 2px 0 rgba(26,26,26,.05);
   cursor: pointer;
   transition: transform 0.2s;
 
@@ -322,7 +322,7 @@ onMounted(() => {
     .booking-name {
       font-size: 15px;
       font-weight: 600;
-      color: #303133;
+      color: #1a1a1a;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -334,7 +334,7 @@ onMounted(() => {
     flex-wrap: wrap;
     gap: 12px;
     font-size: 13px;
-    color: #909399;
+    color: #8e8579;
     margin-bottom: 4px;
 
     span {
@@ -359,7 +359,7 @@ onMounted(() => {
 
 .cancel-hint {
   font-size: 13px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 8px;
 }
 </style>

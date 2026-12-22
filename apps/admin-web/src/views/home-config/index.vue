@@ -430,7 +430,7 @@ onMounted(async () => {
 
 .version-info {
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 .header-actions {
@@ -462,7 +462,7 @@ onMounted(async () => {
 .auto-save-tip {
   margin-top: 12px;
   font-size: 12px;
-  color: #667eea;
+  color: var(--el-color-primary);
   display: flex;
   align-items: center;
   gap: 4px;
@@ -470,8 +470,8 @@ onMounted(async () => {
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 </style>

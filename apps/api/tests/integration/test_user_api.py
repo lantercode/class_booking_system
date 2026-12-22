@@ -65,6 +65,26 @@ def auth_headers(admin_token: dict):
 
 
 @pytest.fixture
+async def super_admin_headers(client: AsyncClient):
+    """种子 super_admin（13800000001）登录后的认证头部。
+
+    register 创建的账号默认只有 student 角色，`POST /users` 必然 403；
+    要覆盖"创建用户成功"路径必须用真正拥有 user:create 权限的身份。
+    """
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "tenant_slug": "dance-school",
+            "phone": "13800000001",
+            "password": "Test@123456",
+        },
+    )
+    assert response.status_code == 200, f"super_admin 登录失败: {response.text}"
+    token = response.json()["data"]["access_token"]
+    return {"Authorization": f"Bearer {token}", "X-Tenant-Slug": "dance-school"}
+
+
+@pytest.fixture
 def create_user_data():
     """创建用户请求数据"""
     phone = generate_unique_phone()
@@ -84,28 +104,34 @@ class TestUserCRUD:
 
     @pytest.mark.asyncio
     async def test_create_user_success(
-        self, client: AsyncClient, auth_headers: dict, create_user_data: dict
+        self, client: AsyncClient, super_admin_headers: dict, create_user_data: dict
     ):
         """
         测试创建用户成功
+
+        E-3：路由定义为 `POST /api/v1/users/`（带尾斜杠，main.py 关闭了
+        redirect_slashes），此前用例请求 `/api/v1/users` 命中 GET 列表路由，
+        被 405 拒绝；且用 register 得到的 student 身份即使路径正确也只会 403。
         """
-        response = await client.post("/api/v1/users", json=create_user_data, headers=auth_headers)
+        response = await client.post(
+            "/api/v1/users/", json=create_user_data, headers=super_admin_headers
+        )
 
         print(f"Create User Response: {response.text}")
-        assert (
-            response.status_code == 201 or response.status_code == 403
-        )  # 403 是权限问题，非代码错误
+        assert response.status_code == 201, response.text
 
-        if response.status_code == 201:
-            data = response.json()
-            assert data["code"] == 0
-            assert data["msg"] == "用户创建成功"
+        data = response.json()
+        assert data["code"] == 0
+        assert data["msg"] == "用户创建成功"
 
-            user = data["data"]
-            assert "id" in user
-            assert user["phone"] == create_user_data["phone"]
-            assert user["nickname"] == create_user_data["nickname"]
-            assert user["status"] == 1
+        user = data["data"]
+        assert "id" in user
+        assert user["phone"] == create_user_data["phone"]
+        assert user["nickname"] == create_user_data["nickname"]
+        assert user["status"] == 1
+
+        # 清理：软删除本次创建的用户，避免本地库累积测试账号
+        await client.delete(f"/api/v1/users/{user['id']}", headers=super_admin_headers)
 
     @pytest.mark.asyncio
     async def test_list_users(self, client: AsyncClient, auth_headers: dict):

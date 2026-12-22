@@ -24,6 +24,33 @@ class BookingRepository(TenantAwareRepository[Booking]):
 
     model_class = Booking
 
+    async def list_student_ids_by_teacher(
+        self,
+        db: AsyncSession,
+        *,
+        teacher_id: int,
+        tenant_id: int,
+        limit: int = 500,
+    ) -> list[int]:
+        """教师本人排期下出现过的学员 ID（去重，排除已取消预约）。
+
+        用于把教师的数据范围收敛为"本人可管理学员"；
+        排期教师归属由 ``CourseSchedule.teacher_id`` 决定。
+        """
+        query = (
+            select(Booking.student_id)
+            .join(CourseSchedule, Booking.schedule_id == CourseSchedule.id)
+            .where(
+                Booking.tenant_id == tenant_id,
+                CourseSchedule.teacher_id == teacher_id,
+                Booking.status != BookingStatus.CANCELLED.value,
+            )
+            .distinct()
+            .limit(limit)
+        )
+        result = await db.execute(query)
+        return [row[0] for row in result.fetchall()]
+
     async def search(
         self,
         db: AsyncSession,
@@ -108,12 +135,11 @@ class BookingRepository(TenantAwareRepository[Booking]):
             base_query = base_query.where(CourseSchedule.start_at > now)
             count_query = count_query.where(CourseSchedule.start_at > now)
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            base_query = base_query.where(Booking.tenant_id == tenant_id)
-            count_query = count_query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        base_query = base_query.where(Booking.tenant_id == tenant_id)
+        count_query = count_query.where(Booking.tenant_id == tenant_id)
 
         base_query = base_query.order_by(Booking.booked_at.desc())
 
@@ -135,7 +161,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
         student_id: int,
     ) -> Booking | None:
         """通过排期ID和学员ID查找预约"""
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = select(Booking).where(
             and_(
@@ -144,9 +170,8 @@ class BookingRepository(TenantAwareRepository[Booking]):
             )
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -163,7 +188,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
 
         ``exclude_booking_id``：F6.5 改期场景排除自身，其余语义不变。
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         conditions = [
             Booking.schedule_id == schedule_id,
@@ -182,9 +207,8 @@ class BookingRepository(TenantAwareRepository[Booking]):
 
         query = select(Booking).where(and_(*conditions))
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -234,7 +258,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
 
         F6.5：``exclude_booking_id`` 用于改期排除自身，其余语义不变。
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         conditions = [
             Booking.student_id == student_id,
@@ -248,11 +272,10 @@ class BookingRepository(TenantAwareRepository[Booking]):
         if exclude_booking_id is not None:
             conditions.append(Booking.id != exclude_booking_id)
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            # 与 find_active_booking 保持同构：JOIN 场景下显式叠加租户谓词，
-            # 避免仅依赖 ORM 自动注入（见 security/tenant-isolation.md）。
-            conditions.append(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        # 与 find_active_booking 保持同构：JOIN 场景下显式叠加租户谓词，
+        # 避免仅依赖 ORM 自动注入（见 security/tenant-isolation.md）。
+        conditions.append(Booking.tenant_id == tenant_id)
 
         query = (
             select(Booking)
@@ -288,11 +311,10 @@ class BookingRepository(TenantAwareRepository[Booking]):
             )
         )
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar() or 0
@@ -303,13 +325,12 @@ class BookingRepository(TenantAwareRepository[Booking]):
         schedule_id: int,
     ) -> int:
         """删除指定排期的所有预约记录"""
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = Booking.__table__.delete().where(Booking.schedule_id == schedule_id)
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.rowcount
@@ -331,7 +352,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
         锁查询若不刷新会返回 identity map 中的旧快照（并发改期/取消后
         状态与卡字段过期），导致重复回补。
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = (
             select(Booking)
@@ -340,9 +361,8 @@ class BookingRepository(TenantAwareRepository[Booking]):
             .execution_options(populate_existing=True)
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return result.scalar_one_or_none()
@@ -358,7 +378,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
         F6.3 finalize：先在无锁读阶段拿 id，再按 id ASC 统一加锁，
         避免多行锁顺序不一致导致死锁。
         """
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = (
             select(Booking.id)
@@ -369,9 +389,8 @@ class BookingRepository(TenantAwareRepository[Booking]):
             .order_by(Booking.id.asc())
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return list(result.scalars().all())
@@ -385,7 +404,7 @@ class BookingRepository(TenantAwareRepository[Booking]):
         if not booking_ids:
             return []
 
-        from app.core.tenant_context import get_tenant_id
+        from app.core.tenant_context import require_tenant_id
 
         query = (
             select(Booking)
@@ -394,9 +413,8 @@ class BookingRepository(TenantAwareRepository[Booking]):
             .with_for_update()
         )
 
-        tenant_id = get_tenant_id()
-        if tenant_id:
-            query = query.where(Booking.tenant_id == tenant_id)
+        tenant_id = require_tenant_id()
+        query = query.where(Booking.tenant_id == tenant_id)
 
         result = await db.execute(query)
         return list(result.scalars().all())

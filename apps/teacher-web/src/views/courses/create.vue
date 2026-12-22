@@ -202,7 +202,7 @@ async function handleSubmit() {
 <style scoped lang="scss">
 .create-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -223,16 +223,16 @@ async function handleSubmit() {
   .header-title {
     font-size: 17px;
     font-weight: 700;
-    color: #1a1a2e;
+    color: #1a1a1a;
   }
 }
 
 .form-wrapper {
-  background: #fff;
+  background: var(--card);
   margin: 16px;
   border-radius: 16px;
   padding: 24px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 }
 
 .cover-preview {
@@ -258,7 +258,7 @@ async function handleSubmit() {
   height: 48px;
   font-size: 16px;
   font-weight: 600;
-  background: linear-gradient(135deg, #667eea, #764ba2);
+  background: var(--el-color-primary);
   border: none;
   margin-top: 8px;
 }

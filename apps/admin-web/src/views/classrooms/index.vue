@@ -388,14 +388,14 @@ onMounted(() => {
 
 <style scoped lang="scss">
 .search-icon:hover {
-  color: #409eff;
+  color: var(--el-color-primary);
 }
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 .classroom-content {
@@ -413,7 +413,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -449,7 +449,7 @@ onMounted(() => {
     height: 160px;
     border-radius: 8px;
     overflow: hidden;
-    background: #f5f7fa;
+    background: var(--paper);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -487,7 +487,7 @@ onMounted(() => {
     .room-name {
       font-size: 16px;
       font-weight: 600;
-      color: #1a1a2e;
+      color: #1c1a17;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -496,14 +496,14 @@ onMounted(() => {
 
   .room-code {
     font-size: 12px;
-    color: #909399;
+    color: #8e8579;
     display: flex;
     align-items: center;
     gap: 6px;
 
     .code-label {
       background: #ecf5ff;
-      color: #409eff;
+      color: var(--el-color-primary);
       padding: 1px 6px;
       border-radius: 4px;
       font-size: 11px;
@@ -523,7 +523,7 @@ onMounted(() => {
 
     .el-icon {
       font-size: 14px;
-      color: #909399;
+      color: #8e8579;
     }
   }
 
@@ -550,7 +550,7 @@ onMounted(() => {
     display: flex;
     gap: 12px;
     padding-top: 8px;
-    border-top: 1px solid #ebeef5;
+    border-top: 1px solid var(--line);
     flex-shrink: 0;
     margin-top: 8px;
 
@@ -576,7 +576,7 @@ onMounted(() => {
   justify-content: center;
 
   &:hover {
-    border-color: #409eff;
+    border-color: var(--el-color-primary);
   }
 
   .cover-image {
@@ -601,7 +601,7 @@ onMounted(() => {
   display: block;
   width: 100%;
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 6px;
   line-height: 1.5;
 }
@@ -612,7 +612,7 @@ onMounted(() => {
   gap: 4px;
   margin-top: 6px;
   font-size: 12px;
-  color: #f56c6c;
+  color: var(--el-color-danger);
   cursor: pointer;
 
   &:hover {

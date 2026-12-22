@@ -344,21 +344,21 @@ onUnmounted(() => {
 }
 .option-meta {
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 .guide-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 .list-error-block {
   padding: 40px 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
 }
 
 .pagination-wrapper {
@@ -377,7 +377,7 @@ onUnmounted(() => {
 }
 .student-phone {
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
 }
 
 .card-cell {

@@ -227,7 +227,7 @@ Agent Runtime 骨架完整，四关校验、写工具不直接执行、会话隔
 | 问题 | 证据 | 影响 |
 |------|------|------|
 | main.py CORS 硬编码 localhost | `CORSMiddleware(allow_origins="http://localhost:5173,...")` 没读 config.CORS_ORIGINS | 生产域名忘了加会被浏览器拦 |
-| SKIP_TENANT_PATHS 含 `/api/v1/courses` 通配 | config 默认值 | 课程查询跳过租户隔离（理论上应该只查当前租户） |
+| ~~SKIP_TENANT_PATHS 含 `/api/v1/courses` 通配~~ | **勘误：不成立**。`tenant_middleware.py:24-37` 白名单不含 courses | 真实风险为「租户过滤 fail-open」（详见 project-audit/02 §维度一 T-1 与 S-1） |
 | JWT_SECRET 占位符 | config 默认 "change_me" | 生产部署必须改，但没强校验 |
 | 只有 CORS 安全中间件 | TrustedHost/SecurityHeaders 缺失 | DNS rebinding / CSP 缺失风险 |
 | payment callback 认证 | 微信回调签名验证已实现，但支付宝/抖音未实现 | 多支付渠道不统一 |

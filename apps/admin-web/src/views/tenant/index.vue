@@ -343,7 +343,7 @@ onMounted(loadAll)
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -369,7 +369,7 @@ onMounted(loadAll)
 
 .field-hint {
   font-size: 12px;
-  color: #909399;
+  color: #8e8579;
   margin-top: 4px;
 }
 

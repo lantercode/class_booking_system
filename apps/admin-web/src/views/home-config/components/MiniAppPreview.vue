@@ -111,7 +111,8 @@
                 <div v-for="c in selectedCourses.slice(0, 3)" :key="c.id" class="course-item">
                   <div class="course-image">
                     <img
-                      :src="imgSrc(c.cover_url) || '/default-course-cover.jpg'"
+                      :src="imgSrc(c.cover_url) || '/ballet-course-default.webp'"
+                      :style="{ objectFit: imgSrc(c.cover_url) ? 'cover' : 'contain' }"
                       class="cover-image"
                     />
                   </div>
@@ -358,7 +359,7 @@ onMounted(loadOptions)
 
 .status-bar {
   height: 22px;
-  background: #fff;
+  background: var(--card);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -377,7 +378,7 @@ onMounted(loadOptions)
 /* 导航栏：白底 + 租户名 + 微信胶囊 */
 .app-navbar {
   height: 44px;
-  background: #fff;
+  background: var(--card);
   border-bottom: 1px solid #f0ebe3;
   display: flex;
   align-items: center;
@@ -653,7 +654,7 @@ onMounted(loadOptions)
   flex-shrink: 0;
   padding: 12px 8px 10px;
   box-sizing: border-box;
-  background: #ffffff;
+  background: var(--card);
   border: 1px solid #ebe7e1;
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
@@ -878,7 +879,7 @@ onMounted(loadOptions)
 /* ===== 底部 TabBar：12rpx 0 28rpx 内边距 ===== */
 .tab-bar {
   display: flex;
-  background: #fff;
+  background: var(--card);
   border-top: 1px solid #f0ebe3;
   padding: 6px 0 14px;
   flex-shrink: 0;

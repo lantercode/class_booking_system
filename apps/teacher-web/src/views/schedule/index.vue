@@ -224,7 +224,7 @@ onMounted(() => {
 <style scoped lang="scss">
 .schedule-container {
   min-height: 100vh;
-  background: linear-gradient(180deg, #fef5f9 0%, #f0f2ff 30%, #f5f7fa 100%);
+  background: var(--paper);
   max-width: 800px;
   margin: 0 auto;
 }
@@ -245,7 +245,7 @@ onMounted(() => {
   .header-title {
     font-size: 17px;
     font-weight: 700;
-    color: #1a1a2e;
+    color: #1a1a1a;
   }
 }
 
@@ -260,18 +260,18 @@ onMounted(() => {
   .batch-btn {
     border-radius: 14px;
     font-weight: 600;
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--el-color-primary);
     border: none;
     flex-shrink: 0;
   }
 }
 
 .calendar-card {
-  background: #fff;
+  background: var(--card);
   margin: 0 16px;
   border-radius: 16px;
   padding: 16px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 
   .month-nav {
     display: flex;
@@ -282,7 +282,7 @@ onMounted(() => {
     .month-label {
       font-size: 16px;
       font-weight: 700;
-      color: #1a1a2e;
+      color: #1a1a1a;
     }
   }
 
@@ -294,7 +294,7 @@ onMounted(() => {
 
     .weekday {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
       font-weight: 600;
       padding: 4px;
     }
@@ -317,7 +317,7 @@ onMounted(() => {
     transition: background 0.2s;
     position: relative;
 
-    &:hover { background: #f0f2ff; }
+    &:hover { background: var(--paper-2); }
 
     &.is-other-month {
       opacity: 0.3;
@@ -325,7 +325,7 @@ onMounted(() => {
     }
 
     &.is-today {
-      background: #667eea;
+      background: var(--el-color-primary);
       .cell-date { color: #fff; font-weight: 700; }
     }
 
@@ -333,25 +333,25 @@ onMounted(() => {
       width: 6px;
       height: 6px;
       border-radius: 50%;
-      background: #667eea;
+      background: var(--el-color-primary);
       margin-top: 2px;
     }
 
-    &.is-today.has-schedule .cell-dot { background: #67c23a; }
+    &.is-today.has-schedule .cell-dot { background: var(--el-color-success); }
 
     .cell-date {
       font-size: 14px;
-      color: #303133;
+      color: #1a1a1a;
     }
   }
 }
 
 .schedule-list {
   margin: 16px;
-  background: #fff;
+  background: var(--card);
   border-radius: 16px;
   padding: 16px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 
   .list-header {
     display: flex;
@@ -362,7 +362,7 @@ onMounted(() => {
     .list-title {
       font-size: 15px;
       font-weight: 700;
-      color: #1a1a2e;
+      color: #1a1a1a;
     }
   }
 
@@ -377,7 +377,7 @@ onMounted(() => {
     justify-content: space-between;
     align-items: center;
     padding: 12px;
-    background: #f8f9fc;
+    background: var(--paper-2);
     border-radius: 10px;
     gap: 12px;
 
@@ -390,7 +390,7 @@ onMounted(() => {
       .time-text {
         font-size: 13px;
         font-weight: 600;
-        color: #303133;
+        color: #1a1a1a;
       }
     }
 
@@ -402,19 +402,19 @@ onMounted(() => {
       font-size: 13px;
 
       .course-name {
-        color: #1a1a2e;
+        color: #1a1a1a;
         font-weight: 600;
       }
 
       .classroom-name {
-        color: #667eea;
+        color: var(--el-color-primary);
         padding: 2px 6px;
-        background: #f0f2ff;
+        background: var(--el-color-primary-light-9);
         border-radius: 4px;
       }
 
       .teacher-name {
-        color: #909399;
+        color: #8e8579;
       }
     }
 
@@ -425,7 +425,7 @@ onMounted(() => {
 
       .booking-info {
         font-size: 13px;
-        color: #909399;
+        color: #8e8579;
       }
     }
   }
@@ -437,9 +437,9 @@ onMounted(() => {
 
 .calendar-error {
   margin: 0 16px 16px;
-  background: #fff;
+  background: var(--card);
   border-radius: 16px;
   padding: 40px 0;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 3px 3px 0 rgba(26,26,26,.05);
 }
 </style>

@@ -362,9 +362,9 @@ onMounted(() => {
 .role-list-panel {
   width: 280px;
   flex-shrink: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -385,7 +385,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -399,9 +399,9 @@ onMounted(() => {
 .permission-panel {
   flex: 1;
   min-width: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 12px;
-  border: 1px solid #ebeef5;
+  border: 1px solid var(--line);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -426,7 +426,7 @@ onMounted(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: #dcdfe6;
+    background: var(--line);
     border-radius: 2px;
     transition: background 0.3s;
   }
@@ -447,7 +447,7 @@ onMounted(() => {
   h3 {
     font-size: 15px;
     font-weight: 600;
-    color: #303133;
+    color: #1a1a1a;
     margin: 0;
   }
 }
@@ -463,11 +463,11 @@ onMounted(() => {
   margin-bottom: 4px;
 
   &:hover {
-    background: #f5f7fa;
+    background: var(--paper);
   }
   &.active {
     background: #ecf5ff;
-    border-left: 3px solid #667eea;
+    border-left: 3px solid var(--el-color-primary);
   }
 
   .role-actions {
@@ -481,12 +481,12 @@ onMounted(() => {
     .role-name {
       font-size: 14px;
       font-weight: 500;
-      color: #303133;
+      color: #1a1a1a;
       display: block;
     }
     .role-code {
       font-size: 12px;
-      color: #909399;
+      color: #8e8579;
     }
   }
 }

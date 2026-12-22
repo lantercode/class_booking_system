@@ -48,7 +48,7 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required in .env.prod}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-120}
       JWT_REFRESH_TOKEN_EXPIRE_DAYS: ${JWT_REFRESH_TOKEN_EXPIRE_DAYS:-7}
       # JWT 黑名单（登出 / 轮换时写入 jti）
@@ -108,6 +108,13 @@ services:
       NOTIFY_MAX_EVENTS_PER_SECOND: ${NOTIFY_MAX_EVENTS_PER_SECOND:-20}
     ports:
       - "127.0.0.1:8000:8000"
+    # O-2：容器健康检查覆盖服务 + DB + Redis；unhealthy 时编排/部署脚本可据此回滚
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/api/v1/common/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
 volumes:
   pgdata:
